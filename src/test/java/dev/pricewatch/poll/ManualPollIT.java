@@ -24,7 +24,10 @@ class ManualPollIT {
 
     static final StubSite site = new StubSite()
             .respond("/item", 200, "<html><span class='price'>£42.50</span></html>")
-            .respond("/blocked", 429, "slow down");
+            .respond("/blocked", 429, "slow down")
+            .respond("/no-comma", 200, "<span class='price'>£1299.99</span>")
+            .respond("/free", 200, "<span class='price'>£0.00</span>")
+            .respond("/too-precise", 200, "<span class='price'>1.23456</span>");
 
     @Autowired
     TestRestTemplate rest;
@@ -63,6 +66,32 @@ class ManualPollIT {
         assertThat(polled.status()).isEqualTo("FETCH_ERROR");
         assertThat(polled.httpStatus()).isEqualTo(429);
         assertThat(polled.price()).isNull();
+    }
+
+    @Test
+    void priceWithoutThousandsSeparatorIsReadInFull() {
+        long id = createTarget(site.url("/no-comma"), ".price");
+
+        PollRecord polled = rest.postForObject("/targets/{id}/poll", null, PollRecord.class, id);
+        assertThat(polled.price()).isEqualByComparingTo("1299.99");
+    }
+
+    @Test
+    void zeroPriceIsAnError() {
+        long id = createTarget(site.url("/free"), ".price");
+
+        PollRecord polled = rest.postForObject("/targets/{id}/poll", null, PollRecord.class, id);
+        assertThat(polled.status()).isEqualTo("PARSE_ERROR");
+        assertThat(polled.price()).isNull();
+    }
+
+    @Test
+    void unstorablePriceIsRecordedAsAnErrorNotA500() {
+        long id = createTarget(site.url("/too-precise"), ".price");
+
+        PollRecord polled = rest.postForObject("/targets/{id}/poll", null, PollRecord.class, id);
+        assertThat(polled.status()).isEqualTo("PARSE_ERROR");
+        assertThat(history(id)).hasSize(1);
     }
 
     private long createTarget(String url, String selector) {
