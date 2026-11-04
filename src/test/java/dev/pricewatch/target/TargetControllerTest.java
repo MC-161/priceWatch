@@ -1,0 +1,66 @@
+package dev.pricewatch.target;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import dev.pricewatch.poll.PollRepository;
+import dev.pricewatch.poll.PollService;
+import dev.pricewatch.price.Money;
+import java.time.Instant;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+/** Request validation only. Bad input must be a 400, never a 500. */
+@WebMvcTest(TargetController.class)
+class TargetControllerTest {
+
+    @Autowired
+    MockMvc mvc;
+
+    @MockBean
+    TargetRepository targets;
+
+    @MockBean
+    PollRepository polls;
+
+    @MockBean
+    PollService pollService;
+
+    @ParameterizedTest
+    @CsvSource({
+            "ZZZ, 49.99,                .price", // well-formed code that isn't a currency
+            "GBP, 49.99999,             .price", // more decimals than the schema holds
+            "GBP, 1234567890123456.00,  .price", // more whole digits than the schema holds
+            "GBP, 0,                    .price",
+            "GBP, 49.99,                [[",     // not a valid CSS selector
+    })
+    void rejectsBadTargets(String currency, String threshold, String selector) throws Exception {
+        create(currency, threshold, selector).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void validTargetPassesValidation() throws Exception {
+        when(targets.insert(any(), any(), any(), anyInt()))
+                .thenReturn(new Target(1, "https://shop.example/a", ".price",
+                        Money.of("49.99", "GBP"), 900, Instant.EPOCH));
+
+        create("GBP", "49.99", ".price").andExpect(status().isCreated());
+    }
+
+    private ResultActions create(String currency, String threshold, String selector) throws Exception {
+        String body = """
+                {"url": "https://shop.example/a", "selector": "%s", "threshold": %s,
+                 "currency": "%s", "intervalSeconds": 900}""".formatted(selector, threshold, currency);
+        return mvc.perform(post("/targets").contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+}
