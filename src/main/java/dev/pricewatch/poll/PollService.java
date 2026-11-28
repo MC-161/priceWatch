@@ -1,47 +1,51 @@
 package dev.pricewatch.poll;
 
 import dev.pricewatch.price.PriceParser;
+import dev.pricewatch.source.RobotsPolicy;
 import dev.pricewatch.target.Target;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import java.io.IOException;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestClientException;
 
 /**
- * Fetch, parse, store. Deliberately not @Transactional: no DB transaction
- * should stay open across a network call.
+ * Fetch and parse: everything about a poll that happens off the database. Deliberately no
+ * transaction and no writes. Saving the result is {@code JobClaimer.complete}, which first checks
+ * this attempt still owns the job.
  */
 @Service
 public class PollService {
 
-    private static final Logger log = LoggerFactory.getLogger(PollService.class);
-
     private final PageFetcher fetcher;
     private final PriceParser parser;
-    private final PollRepository polls;
+    private final RobotsPolicy robots;
 
-    public PollService(PageFetcher fetcher, PriceParser parser, PollRepository polls) {
+    public PollService(PageFetcher fetcher, PriceParser parser, RobotsPolicy robots) {
         this.fetcher = fetcher;
         this.parser = parser;
-        this.polls = polls;
+        this.robots = robots;
     }
 
-    public PollRecord poll(Target target) {
-        PollOutcome outcome = fetchAndParse(target);
-        log.info("polled target={} outcome={}", target.id(), outcome.getClass().getSimpleName());
-        // TODO(M3): evaluate threshold here, in the same transaction as the insert
-        return polls.insert(target.id(), outcome);
-    }
+    public PollOutcome fetchAndParse(Target target) {
+        switch (robots.check(target.url())) {
+            case RobotsPolicy.Verdict.Disallowed d -> {
+                return PollOutcome.FetchFailure.refused("disallowed by robots.txt");
+            }
+            case RobotsPolicy.Verdict.Unreachable u -> {
+                return PollOutcome.FetchFailure.network(u.reason());
+            }
+            case RobotsPolicy.Verdict.Allowed a -> {
+            }
+        }
 
-    PollOutcome fetchAndParse(Target target) {
         PageFetcher.Page page;
         try {
             page = fetcher.get(target.url());
-        } catch (RestClientException e) {
-            return new PollOutcome.FetchFailure(e.getMessage(), null, null);
+        } catch (PageFetcher.TooLargeException e) {
+            return PollOutcome.FetchFailure.refused(e.getMessage());
+        } catch (IOException e) {
+            return PollOutcome.FetchFailure.network(e.getClass().getSimpleName() + ": " + e.getMessage());
         }
         if (!page.ok()) {
-            return new PollOutcome.FetchFailure("HTTP " + page.status(), page.status(), page.body());
+            return PollOutcome.FetchFailure.http(page.status(), page.body(), page.retryAfter());
         }
         return parser.parse(page.body(), target.selector(), target.threshold().currency())
                 .<PollOutcome>map(price -> new PollOutcome.Success(price, page.status(), page.body()))

@@ -2,8 +2,8 @@ package dev.pricewatch.target;
 
 import dev.pricewatch.poll.PollRecord;
 import dev.pricewatch.poll.PollRepository;
-import dev.pricewatch.poll.PollService;
 import dev.pricewatch.price.Money;
+import dev.pricewatch.schedule.JobRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -32,14 +32,17 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/targets")
 public class TargetController {
 
+    private final TargetService targetService;
     private final TargetRepository targets;
     private final PollRepository polls;
-    private final PollService pollService;
+    private final JobRepository jobs;
 
-    public TargetController(TargetRepository targets, PollRepository polls, PollService pollService) {
+    public TargetController(TargetService targetService, TargetRepository targets, PollRepository polls,
+            JobRepository jobs) {
+        this.targetService = targetService;
         this.targets = targets;
         this.polls = polls;
-        this.pollService = pollService;
+        this.jobs = jobs;
     }
 
     public record CreateTarget(
@@ -53,8 +56,9 @@ public class TargetController {
     @PostMapping
     public ResponseEntity<Target> create(@Valid @RequestBody CreateTarget req) {
         requireValidSelector(req.selector());
+        requireHost(req.url());
         Money threshold = new Money(req.threshold(), currency(req.currency()));
-        Target t = targets.insert(req.url(), req.selector(), threshold, req.intervalSeconds());
+        Target t = targetService.create(req.url(), req.selector(), threshold, req.intervalSeconds());
         return ResponseEntity.created(URI.create("/targets/" + t.id())).body(t);
     }
 
@@ -68,15 +72,24 @@ public class TargetController {
         return targets.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
-    /** M0: poll by hand. From M1 the scheduler does this. */
+    /**
+     * Ask for a poll as soon as possible. It makes the job due and lets the scheduler claim it,
+     * rather than polling here: polling here would skip the claim and could run alongside a
+     * scheduled poll of the same target. So the answer is 202, and the price appears in history.
+     */
     @PostMapping("/{id}/poll")
-    public PollRecord pollNow(@PathVariable long id) {
-        return pollService.poll(get(id));
+    public ResponseEntity<Void> pollSoon(@PathVariable long id) {
+        get(id);
+        jobs.dueNow(id);
+        return ResponseEntity.accepted().location(URI.create("/targets/" + id + "/history")).build();
     }
 
     @GetMapping("/{id}/history")
     public List<PollRecord> history(@PathVariable long id, @RequestParam(defaultValue = "100") int limit) {
         get(id);
+        if (limit < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "limit must be at least 1");
+        }
         return polls.history(id, Math.min(limit, 1000));
     }
 
@@ -85,6 +98,14 @@ public class TargetController {
             QueryParser.parse(selector);
         } catch (Selector.SelectorParseException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid CSS selector: " + selector);
+        }
+    }
+
+    private static void requireHost(String url) {
+        try {
+            Target.hostOf(url);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid URL: " + url);
         }
     }
 

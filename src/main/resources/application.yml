@@ -7,17 +7,58 @@ spring:
     password: ${DB_PASSWORD:pricewatch}
   flyway:
     enabled: true
+  task:
+    scheduling:
+      pool:
+        # Two @Scheduled loops (claim heartbeat, alert dispatcher). One thread would make a slow
+        # notification send delay claiming.
+        size: 2
 
 server:
   port: ${SERVER_PORT:8080}
 
 pricewatch:
-  # Identifies this process in logs and, from M2, in job claims.
-  instance-id: ${INSTANCE_ID:${random.uuid}}
+  # Set from INSTANCE_ID, or a UUID generated once at startup by InstanceIdEnvironmentPostProcessor.
+  # Not ${random.uuid}: that gives a new value on every read.
+  instance-id: ${INSTANCE_ID:}
   http:
-    user-agent: "PriceWatch/0.1 (+personal use; respects robots.txt)"
+    user-agent: "PriceWatch/0.2 (+personal use; respects robots.txt)"
     connect-timeout: 5s
+    # Until the response headers arrive.
     read-timeout: 10s
+    # The whole fetch, connect to last byte. Enforced as a hard timeout: the exchange is cancelled
+    # and the connection closed, however the site is behaving.
+    deadline: 30s
+    max-body: 2MB
+  scheduler:
+    enabled: true
+    # How often to check the job table. Not the poll interval: that's per target, in the table.
+    # ISO-8601 (PT1S), not "1s": @Scheduled in Spring 6.1 can't parse "1s" and the app won't start.
+    tick: PT1S
+    batch-size: 10
+    workers: 8
+    # Must outlast the worst-case poll: robots.txt plus the page, each up to http.deadline, plus 10s
+    # (70s here). The Scheduler refuses to start otherwise.
+    lease: 2m
+  source:
+    max-concurrent-per-host: 2
+    breaker-threshold: 5
+    backoff-base: 30s
+    backoff-cap: 1h
+    breaker-cooldown: 10m
+    robots-cache-for: 24h
+  alert:
+    # Fired at £80 with a 0.05 band: re-arms once the price is back to £84 or more.
+    rearm-band: 0.05
+    dispatch-tick: PT5S
+    dispatch-batch: 20
+    max-attempts: 10
+    # A claimed outbox row is invisible to other dispatchers for this long.
+    send-lease: 1m
+    ntfy:
+      base-url: ${NTFY_BASE_URL:https://ntfy.sh}
+      # Empty: alerts are logged instead of sent. Anyone who knows a topic name can read it, so use a random one.
+      topic: ${NTFY_TOPIC:}
 
 management:
   endpoints:

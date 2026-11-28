@@ -1,0 +1,142 @@
+package dev.pricewatch.schedule;
+
+import dev.pricewatch.PriceWatchProperties;
+import dev.pricewatch.claim.ClaimedJob;
+import dev.pricewatch.claim.JobClaimer;
+import dev.pricewatch.poll.PollOutcome;
+import dev.pricewatch.poll.PollService;
+import dev.pricewatch.source.HostLimiter;
+import dev.pricewatch.target.Target;
+import dev.pricewatch.target.TargetRepository;
+import jakarta.annotation.PreDestroy;
+import java.time.Duration;
+import java.util.Optional;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+/**
+ * One tick: claim as many due jobs as there are free workers, and hand each to a worker. The
+ * tick doesn't wait for the polls, so a slow site holds one worker, not the whole schedule.
+ *
+ * <p>Never claims more than it can start: a claimed job waiting in a queue is burning its lease.
+ *
+ * <p>Kept separate from the @Scheduled heartbeat so tests can call {@link #tick()} and
+ * {@link #awaitIdle} directly instead of sleeping.
+ */
+@Service
+public class Scheduler {
+
+    private static final Logger log = LoggerFactory.getLogger(Scheduler.class);
+
+    private final JobClaimer claimer;
+    private final TargetRepository targets;
+    private final PollService pollService;
+    private final HostLimiter hosts;
+    private final int batchSize;
+    private final int workers;
+    private final Semaphore freeWorkers;
+    private final ExecutorService pool;
+
+    public Scheduler(JobClaimer claimer, TargetRepository targets, PollService pollService, HostLimiter hosts,
+            PriceWatchProperties props) {
+        this.claimer = claimer;
+        this.targets = targets;
+        this.pollService = pollService;
+        this.hosts = hosts;
+        this.batchSize = props.scheduler().batchSize();
+        this.workers = props.scheduler().workers();
+        this.freeWorkers = new Semaphore(workers);
+        AtomicInteger n = new AtomicInteger();
+        this.pool = Executors.newFixedThreadPool(workers, r -> {
+            Thread t = new Thread(r, "poll-" + n.incrementAndGet());
+            t.setDaemon(true);
+            return t;
+        });
+        requireLeaseOutlastsPoll(props);
+    }
+
+    /**
+     * A poll that outlives its lease is fenced out, retried by another instance, fenced out again:
+     * a livelock that looks like "lost lease" warnings and no saved polls. So refuse to start if
+     * the worst-case poll could reach the lease. Worst case: robots.txt and then the page, each cut
+     * off at the deadline (connect included), plus a margin for the database.
+     */
+    static void requireLeaseOutlastsPoll(PriceWatchProperties props) {
+        Duration worst = props.http().deadline().multipliedBy(2).plusSeconds(10);
+        if (props.scheduler().lease().compareTo(worst) < 0) {
+            throw new IllegalStateException("pricewatch.scheduler.lease " + props.scheduler().lease()
+                    + " is shorter than the worst-case poll " + worst + "; results would be fenced out");
+        }
+    }
+
+    /** @return how many polls were started */
+    public int tick() {
+        int room = Math.min(batchSize, freeWorkers.availablePermits());
+        if (room == 0) {
+            return 0;
+        }
+        int started = 0;
+        for (ClaimedJob job : claimer.claim(room, hosts.saturated())) {
+            Optional<Target> found = targets.findById(job.targetId());
+            if (found.isEmpty()) {
+                continue; // deleted since the claim; ON DELETE CASCADE removed the job with it
+            }
+            Target target = found.get();
+            // Only this thread takes worker permits, so after claiming `room` jobs this can't fail.
+            // Checked anyway rather than trusted.
+            if (!hosts.tryAcquire(target.host())) {
+                claimer.release(job); // this instance already has enough in flight to that host
+                continue;
+            }
+            if (!freeWorkers.tryAcquire()) {
+                hosts.release(target.host());
+                claimer.release(job);
+                continue;
+            }
+            pool.execute(() -> run(job, target));
+            started++;
+        }
+        return started;
+    }
+
+    private void run(ClaimedJob job, Target target) {
+        try {
+            PollOutcome outcome = pollService.fetchAndParse(target);
+            boolean kept = claimer.complete(job, target, outcome);
+            log.info("polled target={} outcome={}{}", target.id(), outcome.getClass().getSimpleName(),
+                    kept ? "" : " (discarded: lease lost)");
+        } catch (RuntimeException e) {
+            // Fetch and parse failures are outcomes, not exceptions, so this is something else, such
+            // as the database being down during complete(). Nothing is saved; the lease expires and
+            // the job is claimed again, by this instance or another.
+            log.error("poll failed unexpectedly for target={}", target.id(), e);
+        } finally {
+            hosts.release(target.host());
+            freeWorkers.release();
+        }
+    }
+
+    /** For tests: wait until no polls are in flight. */
+    public boolean awaitIdle(Duration timeout) throws InterruptedException {
+        if (freeWorkers.tryAcquire(workers, timeout.toMillis(), TimeUnit.MILLISECONDS)) {
+            freeWorkers.release(workers);
+            return true;
+        }
+        return false;
+    }
+
+    /** Let in-flight polls finish; anything cut off is retried after its lease expires. */
+    @PreDestroy
+    void shutdown() throws InterruptedException {
+        pool.shutdown();
+        if (!pool.awaitTermination(30, TimeUnit.SECONDS)) {
+            pool.shutdownNow();
+        }
+    }
+}

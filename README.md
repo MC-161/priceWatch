@@ -8,7 +8,7 @@
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3-6DB33F?logo=springboot&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![Testcontainers](https://img.shields.io/badge/tested%20with-Testcontainers-2496ED?logo=docker&logoColor=white)
-![Delivery](https://img.shields.io/badge/delivery-exactly--once-f59e0b)
+![Alerts](https://img.shields.io/badge/alerts-exactly--once-f59e0b)
 ![Scaling](https://img.shields.io/badge/instances-N-38bdf8)
 
 **[How it works](#how-it-works)** · **[Features](#features)** · **[Quickstart](#quickstart)** · **[Under the hood](#under-the-hood)** · **[Guarantees](#guarantees-and-how-theyre-proven)** · **[API](#api)**
@@ -19,7 +19,7 @@
 
 Price Watch watches the things you care about and pings your phone **once** when the price drops below your number. It doesn't send two pings, or a burst of them every time the price wobbles, and it doesn't fire a false alarm because a retailer redesigned their page.
 
-Under the hood it's a **distributed job scheduler with exactly-once delivery**, essentially a market-data alerting system with a slower clock. Run one instance or five against the same Postgres: every target is polled on its own schedule by exactly one of them, and every threshold crossing produces exactly one notification, even if an instance is killed mid-flight.
+Under the hood it's a **distributed job scheduler with exactly-once alerting**, essentially a market-data alerting system with a slower clock. Run one instance or five against the same Postgres: every target is polled on its own schedule, only one attempt's result ever counts, and every threshold crossing produces one notification on your phone, even if an instance is killed mid-flight.
 
 <table>
 <tr>
@@ -90,7 +90,7 @@ Kill an instance mid-poll and its lease expires. Another instance picks the job 
 <td valign="top">
 
 **Exactly-once alerts**<br>
-The alert decision and the price commit together in one transaction. A transactional outbox and an idempotency key turn that decision into exactly one delivered notification.
+The alert decision and the price commit together in one transaction. A transactional outbox delivers it at least once, and ntfy's sequence id makes a resend replace the notification instead of adding one: exactly one on the phone.
 
 </td>
 <td valign="top">
@@ -116,7 +116,7 @@ It respects `robots.txt` and backs off exponentially, with jitter, on `429`. A p
 <td valign="top">
 
 **Source isolation**<br>
-Each source has its own worker pool and breaker. One slow or blocked source never delays the others.
+Each source has its own backoff and breaker, shared by every instance, and a cap on polls in flight. Polls run on a worker pool, so one slow or blocked source never delays the others.
 
 </td>
 <td valign="top">
@@ -195,7 +195,7 @@ flowchart LR
     A1 --> AS
     A1 --> O
     O --> D
-    D -- "idempotency key" --> N
+    D -- "sequence id" --> N
 
     classDef inst fill:#0c4a6e,stroke:#38bdf8,color:#e0f2fe
     classDef db fill:#1e293b,stroke:#64748b,color:#f1f5f9
@@ -207,11 +207,11 @@ flowchart LR
 
 | Component | Responsibility |
 |---|---|
-| **Scheduler** | Claims due jobs in batches; renews leases while polling; sets the next due time on completion |
+| **Scheduler** | Claims as many due jobs as it has free workers and hands them out. Leases aren't renewed: each one outlasts the worst-case poll, which is checked at startup |
 | **Poller** | Fetches the page, parses the price, and returns a typed outcome: `Success`, `ParseFailure` or `FetchFailure` |
-| **Evaluator** | In the same transaction as the price insert: checks the threshold, updates alert state, writes an outbox row |
-| **Dispatcher** | Drains the outbox and sends with an idempotency key; retries are safe |
-| **Source guard** | Per-source rate limit, backoff and circuit breaker |
+| **Completer** | One fenced transaction: saves the poll, checks the threshold, updates alert state, writes an outbox row, updates the source's health, sets the next due time. A result whose lease was lost changes nothing |
+| **Dispatcher** | Drains the outbox with `SKIP LOCKED`, sends with the outbox id as ntfy's sequence id, retries with backoff, flags an alert after 10 failed attempts |
+| **Source guard** | Per-source backoff, circuit breaker and robots.txt, plus a cap on polls in flight per host |
 
 ---
 
@@ -268,9 +268,9 @@ sequenceDiagram
     Note over W,D: a crash here is safe
     rect rgba(74, 222, 128, 0.12)
     D->>DB: claim pending outbox rows
-    D->>N: send (idempotency key = alert id)
+    D->>N: send (sequence id = outbox id)
     N-->>D: ok / timeout
-    D->>DB: mark sent (a retry is deduplicated by key)
+    D->>DB: mark sent (a resend replaces the notification)
     end
 ```
 
@@ -286,7 +286,7 @@ stateDiagram-v2
     [*] --> Armed
     Armed --> Fired: price ≤ threshold<br/>→ 1 outbox row
     Fired --> Fired: inside band → silent
-    Fired --> Armed: price ≥ threshold + 3%<br/>→ re-arm
+    Fired --> Armed: price ≥ threshold + 5%<br/>→ re-arm
 ```
 
 ### 4. Upstream resilience
@@ -295,14 +295,14 @@ stateDiagram-v2
 stateDiagram-v2
     direction LR
     [*] --> Closed
-    Closed --> Closed: success / 429 → backoff with jitter
-    Closed --> Open: 10 consecutive failures
-    Open --> HalfOpen: cooldown elapses
+    Closed --> Closed: 429, 5xx or timeout → backoff with jitter
+    Closed --> Open: 5 consecutive failures
+    Open --> HalfOpen: cooldown elapses → one probe
     HalfOpen --> Closed: probe succeeds
     HalfOpen --> Open: probe fails
 ```
 
-Each source has its own breaker and worker pool, so an open breaker on one source has no effect on the others.
+The breaker and backoff live in a `source` table, so every instance sees the same state: one instance learning a site is down stops them all. A backed-off or open source simply has no claimable jobs, so it takes up no workers. Only failures that say the site is unhealthy count: a 404 or a parse failure is one bad target.
 
 ### Data model
 
@@ -312,6 +312,7 @@ erDiagram
     TARGET ||--|| JOB : "schedule"
     TARGET ||--|| ALERT_STATE : "armed / fired"
     TARGET ||--o{ OUTBOX : "notifications"
+    SOURCE ||--o{ TARGET : "host"
     TARGET {
         bigserial id PK
         text url
@@ -324,6 +325,7 @@ erDiagram
         bigint target_id PK
         timestamptz next_due_at
         text claimed_by
+        uuid claim_token "fencing"
         timestamptz lease_expires_at
     }
     POLL {
@@ -336,12 +338,21 @@ erDiagram
     ALERT_STATE {
         bigint target_id PK
         text state "ARMED | FIRED"
-        bigint last_alert_id
+        bigint crossing_no
     }
     OUTBOX {
-        uuid id PK "idempotency key"
+        uuid id PK "ntfy sequence id"
+        bigint crossing_no "unique per target"
         jsonb payload
+        int attempts
         timestamptz sent_at "NULL = pending"
+        timestamptz failed_at "gave up"
+    }
+    SOURCE {
+        text host PK
+        text breaker "CLOSED | OPEN | HALF_OPEN"
+        int consecutive_failures
+        timestamptz next_allowed_at "backoff"
     }
 ```
 
@@ -354,15 +365,19 @@ Every guarantee is an automated test against real Postgres, not a comment.
 | Guarantee | Test |
 |---|---|
 | A broken selector is an error, never £0 | `PriceParserTest`, `ManualPollIT` |
-| Three targets on three intervals each fire on time | `SchedulingIT` |
-| Two instances under load → each job claimed exactly once | `ConcurrentClaimIT` |
-| Instance killed mid-poll → job retried, not orphaned | `LeaseExpiryIT` |
-| Crash between deciding and sending → exactly one notification | `OutboxCrashIT` |
-| Forced duplicate dispatch → recipient sees one alert | `IdempotentDispatchIT` |
-| Oscillating price → no storm | `HysteresisTest` |
-| **One crossing → one delivered notification, always** | `ExactlyOnceInvariantTest` (property-based, randomised crashes) |
-| 429s → backoff; other sources unaffected | `SourceIsolationIT` |
-| Persistently failing source → circuit opens | `CircuitBreakerIT` |
+| Targets on different intervals keep their own schedules; downtime doesn't cause a catch-up storm | `SchedulerIT` |
+| 8 threads, 1,000 due jobs → each claimed exactly once | `ClaimIT` |
+| Instance dies mid-poll → its lease expires and the job is claimed again | `ClaimIT` |
+| A stalled instance's late result is discarded (fencing) | `ClaimIT`, `AlertIT` |
+| A failure after the outbox insert → poll, alert and outbox all roll back | `AlertIT` |
+| Delivered but never acknowledged → resent, the phone shows one | `AlertIT` |
+| 6 dispatchers at once on 200 alerts → each sent once | `AlertIT` |
+| Oscillating price → one alert; real recovery → re-armed | `AlertRuleTest`, `AlertIT` |
+| 429 with Retry-After → that source backs off; another source keeps polling | `ResilienceIT` |
+| Persistently failing source → circuit opens; one probe closes it | `ResilienceIT`, `BreakerTest` |
+| A site that drips bytes or goes silent is cut off at the deadline | `ResilienceIT` |
+| A slow source can't take every worker | `ResilienceIT` |
+| `robots.txt` disallow → never fetched | `ResilienceIT` |
 
 ### In production
 
@@ -388,8 +403,10 @@ Every guarantee is an automated test against real Postgres, not a comment.
 | Claiming | `FOR UPDATE SKIP LOCKED` + lease | No contention between instances; the lease recovers dead instances |
 | Isolation | `READ COMMITTED` + row locks | Row locks prevent the lost update; no need for `SERIALIZABLE` retries |
 | Network vs transactions | No transaction held across a fetch | Latency never holds locks |
-| Delivery | Outbox + idempotency key | The only way to make "decide" and "send" effectively atomic |
-| Re-arming | Hysteresis band (3%) | One alert per real drop, not per wobble |
+| Delivery | Outbox, at least once, deduplicated by ntfy sequence id | Exactly-once *delivery* over a network doesn't exist; at-least-once plus receiver deduplication gives an exactly-once *effect* |
+| Fencing | A claim token per attempt | The same instance can reclaim after its own lease expires, so its id can't tell attempts apart |
+| Breaker state | In Postgres, shared | In-memory breakers per JVM would each learn about an outage separately |
+| Re-arming | Hysteresis band (5%) | One alert per real drop, not per wobble |
 
 Schema reasoning is in [`docs/schema.md`](docs/schema.md).
 
@@ -400,12 +417,10 @@ Schema reasoning is in [`docs/schema.md`](docs/schema.md).
 | Method | Path | Purpose |
 |---|---|---|
 | `POST` | `/targets` | Add a target: `url`, `selector`, `threshold`, `currency`, `intervalSeconds` (≥ 60) |
-| `GET` | `/targets` | List targets with current alert state |
+| `GET` | `/targets` | List targets |
 | `GET` | `/targets/{id}` | One target |
-| `DELETE` | `/targets/{id}` | Stop watching |
-| `POST` | `/targets/{id}/poll` | Poll now, outside the schedule |
+| `POST` | `/targets/{id}/poll` | Poll soon: makes the job due and returns `202`. It goes through the normal claim, so it can't race a scheduled poll |
 | `GET` | `/targets/{id}/history?limit=100` | Price history, newest first |
-| `GET` | `/targets/{id}/alerts` | Notifications sent for this target |
 | `GET` | `/actuator/health` | Health check |
 
 <details>
@@ -416,12 +431,16 @@ Schema reasoning is in [`docs/schema.md`](docs/schema.md).
 | `DB_URL` | `jdbc:postgresql://localhost:5432/pricewatch` | JDBC URL |
 | `DB_USER` / `DB_PASSWORD` | `pricewatch` | Credentials for the local compose database |
 | `SERVER_PORT` | `8080` | HTTP port |
-| `INSTANCE_ID` | random UUID | Shown in logs and written to job claims |
-| `NTFY_TOPIC` | (none) | ntfy topic that notifications go to |
-| `PRICEWATCH_CLAIM_BATCH` | `10` | Jobs claimed per scheduler tick |
-| `PRICEWATCH_LEASE` | `2m` | How long a claim lasts before another instance may retry it |
-| `PRICEWATCH_RESET_BAND` | `0.03` | Price must rise this far above the threshold to re-arm |
-| `PRICEWATCH_BREAKER_FAILURES` | `10` | Consecutive failures before a source's circuit opens |
+| `INSTANCE_ID` | random UUID, generated once | Shown in logs and written to job claims |
+| `NTFY_TOPIC` | (none: alerts are logged) | ntfy topic that notifications go to |
+| `NTFY_BASE_URL` | `https://ntfy.sh` | ntfy server |
+| `PRICEWATCH_SCHEDULER_BATCHSIZE` | `10` | Most jobs claimed per tick |
+| `PRICEWATCH_SCHEDULER_WORKERS` | `8` | Poll threads; a tick never claims more jobs than are free |
+| `PRICEWATCH_SCHEDULER_LEASE` | `2m` | How long a claim lasts. Must outlast two fetch deadlines plus 10s, or the app won't start |
+| `PRICEWATCH_HTTP_DEADLINE` | `30s` | The whole fetch, connect to last byte |
+| `PRICEWATCH_ALERT_REARMBAND` | `0.05` | Price must rise this far above the threshold to re-arm |
+| `PRICEWATCH_SOURCE_BREAKERTHRESHOLD` | `5` | Consecutive source failures before its circuit opens |
+| `PRICEWATCH_SOURCE_MAXCONCURRENTPERHOST` | `2` | Polls in flight to one host, per instance |
 
 </details>
 
@@ -432,9 +451,9 @@ Schema reasoning is in [`docs/schema.md`](docs/schema.md).
 ```
 src/main/java/dev/pricewatch/
 ├── target/     REST API and repository
-├── schedule/   job table, due-job polling, next-due calculation
-├── claim/      SKIP LOCKED claiming, leases, lease renewal
-├── poll/       fetch → parse → store · PollOutcome
+├── schedule/   job table, heartbeats, worker pool
+├── claim/      SKIP LOCKED claiming, leases, fencing, the transactional complete
+├── poll/       fetch (deadline, size cap) → parse · PollOutcome
 ├── price/      Money, PriceParser
 ├── alert/      threshold evaluation, hysteresis, outbox, dispatcher
 └── source/     per-source backoff, circuit breaker, robots.txt

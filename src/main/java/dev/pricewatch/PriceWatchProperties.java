@@ -1,11 +1,68 @@
 package dev.pricewatch;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import java.math.BigDecimal;
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.util.unit.DataSize;
+import org.springframework.validation.annotation.Validated;
 
+/**
+ * Everything under {@code pricewatch.*}. Validated at startup: a misspelled key binds as null or
+ * 0 rather than failing, so the constraints turn "silently polls nothing" into "won't start".
+ */
+@Validated
 @ConfigurationProperties(prefix = "pricewatch")
-public record PriceWatchProperties(String instanceId, Http http) {
+public record PriceWatchProperties(
+        @NotBlank String instanceId,
+        @Valid @NotNull Http http,
+        @Valid @NotNull Scheduler scheduler,
+        @Valid @NotNull Source source,
+        @Valid @NotNull Alert alert) {
 
-    public record Http(String userAgent, Duration connectTimeout, Duration readTimeout) {
+    /**
+     * @param deadline the whole fetch, connect to last byte. The read timeout alone isn't one:
+     *     it restarts on every byte, so a site that drips slowly could outlast the lease.
+     * @param maxBody responses larger than this are refused rather than read into memory
+     */
+    public record Http(@NotBlank String userAgent, @NotNull Duration connectTimeout, @NotNull Duration readTimeout,
+                       @NotNull Duration deadline, @NotNull DataSize maxBody) {
+    }
+
+    /**
+     * @param batchSize most jobs claimed per tick
+     * @param workers poll threads. A tick never claims more jobs than there are free workers,
+     *     because a claimed job waiting in a queue is burning its lease.
+     * @param lease how long a claim lasts. Must outlast the longest possible poll: checked in
+     *     {@link dev.pricewatch.schedule.Scheduler}.
+     */
+    public record Scheduler(boolean enabled, @NotNull Duration tick, @Min(1) int batchSize, @Min(1) int workers,
+                            @NotNull Duration lease) {
+    }
+
+    /**
+     * @param maxConcurrentPerHost polls in flight to one host from this instance
+     * @param breakerThreshold consecutive source failures that open the breaker
+     */
+    public record Source(@Min(1) int maxConcurrentPerHost, @Min(1) int breakerThreshold,
+                         @NotNull Duration backoffBase, @NotNull Duration backoffCap,
+                         @NotNull Duration breakerCooldown, @NotNull Duration robotsCacheFor) {
+    }
+
+    /**
+     * @param rearmBand once fired, the price must rise this fraction above the threshold to re-arm
+     * @param maxAttempts sends before an outbox row is given up on and flagged
+     */
+    public record Alert(@NotNull @DecimalMin("0") BigDecimal rearmBand, @NotNull Duration dispatchTick,
+                        @Min(1) int dispatchBatch, @Min(1) int maxAttempts, @NotNull Duration sendLease,
+                        @Valid @NotNull Ntfy ntfy) {
+    }
+
+    /** {@code topic} empty means alerts are logged, not sent. */
+    public record Ntfy(@NotBlank String baseUrl, String topic) {
     }
 }

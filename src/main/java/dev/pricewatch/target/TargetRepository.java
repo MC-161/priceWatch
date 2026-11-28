@@ -21,11 +21,12 @@ public class TargetRepository {
 
     public Target insert(String url, String selector, Money threshold, int intervalSeconds) {
         return jdbc.sql("""
-                        INSERT INTO target (url, selector, currency, threshold, interval_seconds)
-                        VALUES (:url, :selector, :currency, :threshold, :interval)
+                        INSERT INTO target (url, host, selector, currency, threshold, interval_seconds)
+                        VALUES (:url, :host, :selector, :currency, :threshold, :interval)
                         RETURNING *
                         """)
                 .param("url", url)
+                .param("host", Target.hostOf(url))
                 .param("selector", selector)
                 .param("currency", threshold.currency().getCurrencyCode())
                 .param("threshold", threshold.amount())
@@ -48,6 +49,7 @@ public class TargetRepository {
         return new Target(
                 rs.getLong("id"),
                 rs.getString("url"),
+                rs.getString("host"),
                 rs.getString("selector"),
                 new Money(threshold, currency),
                 rs.getInt("interval_seconds"),

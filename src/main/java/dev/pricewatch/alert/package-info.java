@@ -1,11 +1,12 @@
 /**
- * M3: exactly-once alerting. One threshold crossing, one delivered notification, always.
+ * M3: exactly-once alerting. One threshold crossing, one notification, through crashes and retries.
  *
- * <p>Open questions:
  * <ul>
- *   <li>How do "decide" (DB transaction) and "send" (external call) become effectively atomic?
- *   <li>What does an idempotency key do when a send times out?
- *   <li>What state stops an oscillating price from causing an alert storm, and when does it re-arm?
+ *   <li>{@link dev.pricewatch.alert.AlertRule}: the hysteresis decision, pure.
+ *   <li>{@link dev.pricewatch.alert.AlertService}: runs inside the fenced complete(), so the poll,
+ *       the alert state and the outbox row commit together.
+ *   <li>{@link dev.pricewatch.alert.AlertDispatcher}: sends from the outbox afterwards, at least once.
+ *   <li>{@link dev.pricewatch.alert.NtfyNotifier}: deduplicates resends by sequence id at the receiver.
  * </ul>
  */
 package dev.pricewatch.alert;

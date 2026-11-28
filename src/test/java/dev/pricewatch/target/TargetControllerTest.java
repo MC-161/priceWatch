@@ -7,8 +7,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import dev.pricewatch.poll.PollRepository;
-import dev.pricewatch.poll.PollService;
 import dev.pricewatch.price.Money;
+import dev.pricewatch.schedule.JobRepository;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -28,13 +28,16 @@ class TargetControllerTest {
     MockMvc mvc;
 
     @MockBean
+    TargetService targetService;
+
+    @MockBean
     TargetRepository targets;
 
     @MockBean
     PollRepository polls;
 
     @MockBean
-    PollService pollService;
+    JobRepository jobs;
 
     @ParameterizedTest
     @CsvSource({
@@ -50,8 +53,8 @@ class TargetControllerTest {
 
     @Test
     void validTargetPassesValidation() throws Exception {
-        when(targets.insert(any(), any(), any(), anyInt()))
-                .thenReturn(new Target(1, "https://shop.example/a", ".price",
+        when(targetService.create(any(), any(), any(), anyInt()))
+                .thenReturn(new Target(1, "https://shop.example/a", "shop.example", ".price",
                         Money.of("49.99", "GBP"), 900, Instant.EPOCH));
 
         create("GBP", "49.99", ".price").andExpect(status().isCreated());

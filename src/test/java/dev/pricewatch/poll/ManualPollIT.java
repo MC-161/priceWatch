@@ -4,11 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.pricewatch.PostgresTestConfig;
 import dev.pricewatch.StubSite;
+import dev.pricewatch.schedule.Scheduler;
 import dev.pricewatch.target.Target;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -16,9 +19,18 @@ import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
-/** M0 verify: one target polled by hand, stored, history readable; broken selector is an error, not zero. */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+/**
+ * M0 verify, through the API: one target polled on request, stored, history readable; a broken
+ * selector is an error, not zero.
+ *
+ * <p>Since M2 a manual poll doesn't poll in the request. It makes the job due and returns 202;
+ * the scheduler claims it like any other job, so it can't run alongside a scheduled poll.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "pricewatch.scheduler.enabled=false") // these tests count polls exactly
 @Import(PostgresTestConfig.class)
 class ManualPollIT {
 
@@ -32,37 +44,65 @@ class ManualPollIT {
     @Autowired
     TestRestTemplate rest;
 
+    @Autowired
+    Scheduler scheduler;
+
+    @Autowired
+    JdbcClient jdbc;
+
     @AfterAll
     static void stop() {
         site.close();
     }
 
+    @BeforeEach
+    void isolate() {
+        // Only this test's job may be due, and a 429 in one test mustn't back off the stub for the next.
+        jdbc.sql("UPDATE job SET next_due_at = now() + interval '1 day'").update();
+        jdbc.sql("UPDATE source SET breaker = 'CLOSED', consecutive_failures = 0, open_until = NULL, next_allowed_at = now()")
+                .update();
+    }
+
     @Test
-    void pollStoresPriceAndHistoryIsReadable() {
+    void pollRequestIsAcceptedAndThePriceAppearsInHistory() {
         long id = createTarget(site.url("/item"), ".price");
 
-        PollRecord polled = rest.postForObject("/targets/{id}/poll", null, PollRecord.class, id);
+        var response = rest.postForEntity("/targets/{id}/poll", null, Void.class, id);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        assertThat(response.getHeaders().getLocation()).hasToString("/targets/" + id + "/history");
+
+        PollRecord polled = pollAndRead(id);
         assertThat(polled.status()).isEqualTo("OK");
         assertThat(polled.price()).isEqualByComparingTo("42.50");
+        assertThat(history(id)).hasSize(1);
+    }
 
-        assertThat(history(id)).singleElement().extracting(PollRecord::price)
-                .satisfies(p -> assertThat(p).isEqualByComparingTo("42.50"));
+    @Test
+    void pollingAnUnknownTargetIs404() {
+        assertThat(rest.postForEntity("/targets/999999/poll", null, Void.class).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void negativeHistoryLimitIs400NotA500() {
+        long id = createTarget(site.url("/item"), ".price");
+
+        assertThat(rest.getForEntity("/targets/{id}/history?limit=-1", String.class, id).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
     @Test
     void brokenSelectorIsAnErrorNotZero() {
-        long id = createTarget(site.url("/item"), ".no-such-element");
+        PollRecord polled = pollAndRead(createTarget(site.url("/item"), ".no-such-element"));
 
-        PollRecord polled = rest.postForObject("/targets/{id}/poll", null, PollRecord.class, id);
         assertThat(polled.status()).isEqualTo("PARSE_ERROR");
         assertThat(polled.price()).isNull();
     }
 
     @Test
     void rateLimitedResponseIsAFetchError() {
-        long id = createTarget(site.url("/blocked"), ".price");
+        PollRecord polled = pollAndRead(createTarget(site.url("/blocked"), ".price"));
 
-        PollRecord polled = rest.postForObject("/targets/{id}/poll", null, PollRecord.class, id);
         assertThat(polled.status()).isEqualTo("FETCH_ERROR");
         assertThat(polled.httpStatus()).isEqualTo(429);
         assertThat(polled.price()).isNull();
@@ -70,17 +110,15 @@ class ManualPollIT {
 
     @Test
     void priceWithoutThousandsSeparatorIsReadInFull() {
-        long id = createTarget(site.url("/no-comma"), ".price");
+        PollRecord polled = pollAndRead(createTarget(site.url("/no-comma"), ".price"));
 
-        PollRecord polled = rest.postForObject("/targets/{id}/poll", null, PollRecord.class, id);
         assertThat(polled.price()).isEqualByComparingTo("1299.99");
     }
 
     @Test
     void zeroPriceIsAnError() {
-        long id = createTarget(site.url("/free"), ".price");
+        PollRecord polled = pollAndRead(createTarget(site.url("/free"), ".price"));
 
-        PollRecord polled = rest.postForObject("/targets/{id}/poll", null, PollRecord.class, id);
         assertThat(polled.status()).isEqualTo("PARSE_ERROR");
         assertThat(polled.price()).isNull();
     }
@@ -89,15 +127,29 @@ class ManualPollIT {
     void unstorablePriceIsRecordedAsAnErrorNotA500() {
         long id = createTarget(site.url("/too-precise"), ".price");
 
-        PollRecord polled = rest.postForObject("/targets/{id}/poll", null, PollRecord.class, id);
-        assertThat(polled.status()).isEqualTo("PARSE_ERROR");
+        assertThat(pollAndRead(id).status()).isEqualTo("PARSE_ERROR");
         assertThat(history(id)).hasSize(1);
+    }
+
+    /** Ask for a poll, run one scheduler tick as the heartbeat would, and read the newest poll. */
+    private PollRecord pollAndRead(long id) {
+        rest.postForEntity("/targets/{id}/poll", null, Void.class, id);
+        assertThat(scheduler.tick()).isEqualTo(1);
+        try {
+            assertThat(scheduler.awaitIdle(Duration.ofSeconds(30))).isTrue();
+        } catch (InterruptedException e) {
+            throw new AssertionError(e);
+        }
+        return history(id).getFirst();
     }
 
     private long createTarget(String url, String selector) {
         var body = Map.of("url", url, "selector", selector, "threshold", new BigDecimal("40.00"),
                 "currency", "GBP", "intervalSeconds", 900);
-        return rest.postForObject("/targets", body, Target.class).id();
+        long id = rest.postForObject("/targets", body, Target.class).id();
+        // New jobs are due at once; park it so only an explicit poll request makes it due.
+        jdbc.sql("UPDATE job SET next_due_at = now() + interval '1 day' WHERE target_id = :id").param("id", id).update();
+        return id;
     }
 
     private List<PollRecord> history(long id) {

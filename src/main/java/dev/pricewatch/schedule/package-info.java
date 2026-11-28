@@ -1,11 +1,11 @@
 /**
- * M1: scheduling. Targets poll themselves, each on its own interval.
+ * M1 scheduling, made concurrent in M2 and M4. Targets poll themselves, each on its own interval.
  *
- * <p>Decisions to make and record in the README:
  * <ul>
- *   <li>Spring {@code @Scheduled}, a DB-backed job table, or something else? What does each cost with two instances?
- *   <li>Is "next due" computed or stored?
- *   <li>After downtime, are missed polls skipped or caught up?
+ *   <li>A database job table, not {@code @Scheduled} per target: it survives restarts and every
+ *       instance sees the same schedule.
+ *   <li>"Next due" is stored, so "what's due?" is one indexed range query.
+ *   <li>After downtime, missed polls are skipped, not caught up: next due is now + interval.
  * </ul>
  */
 package dev.pricewatch.schedule;
