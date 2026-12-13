@@ -1,42 +1,114 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-labelledby="title desc">
   <title id="title">Price Watch</title>
-  <desc id="desc">A clean product banner showing a price threshold crossed once and one alert sent.</desc>
-  <rect width="1280" height="360" rx="16" fill="#f7f8fa"/>
-  <path d="M0 16Q0 0 16 0H1264Q1280 0 1280 16V344Q1280 360 1264 360H16Q0 360 0 344Z" fill="#f7f8fa"/>
-  <g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
-    <rect x="56" y="52" width="36" height="36" rx="10" fill="#17191c"/>
-    <path d="M65 76L72 67L78 71L84 61" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-    <text x="106" y="76" font-size="17" font-weight="650" fill="#17191c">Price Watch</text>
-    <text x="56" y="145" font-size="48" font-weight="650" letter-spacing="-1.8" fill="#17191c">Know when the price changes.</text>
-    <text x="58" y="181" font-size="19" fill="#666d78">Reliable monitoring. One alert when your threshold is crossed.</text>
-    <g font-size="13.5" font-weight="550">
-      <circle cx="64" cy="226" r="4" fill="#267653"/>
-      <text x="77" y="231" fill="#424852">Scheduled checks</text>
-      <circle cx="226" cy="226" r="4" fill="#267653"/>
-      <text x="239" y="231" fill="#424852">Exactly-once alerts</text>
-      <circle cx="405" cy="226" r="4" fill="#267653"/>
-      <text x="418" y="231" fill="#424852">Crash recovery</text>
-    </g>
-    <text x="58" y="307" font-size="12" font-weight="600" letter-spacing="1.5" fill="#8a9099">PRICE EVENT</text>
-    <text x="58" y="331" font-size="15" fill="#17191c">£84.99 <tspan fill="#9298a1">→</tspan> <tspan font-weight="650" fill="#267653">£77.49</tspan></text>
-  </g>
-  <g>
-    <rect x="716" y="36" width="508" height="288" rx="12" fill="#fff" stroke="#e5e7eb"/>
-    <text x="744" y="68" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="650" letter-spacing="1.2" fill="#858b95">PRICE HISTORY</text>
-    <text x="744" y="99" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="28" font-weight="650" fill="#17191c">£77.49</text>
-    <text x="854" y="98" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" fill="#267653">−8.8%</text>
-    <g stroke="#eef0f2" stroke-width="1">
-      <line x1="744" y1="130" x2="1196" y2="130"/>
-      <line x1="744" y1="170" x2="1196" y2="170"/>
-      <line x1="744" y1="210" x2="1196" y2="210"/>
-      <line x1="744" y1="250" x2="1196" y2="250"/>
-    </g>
-    <line x1="744" y1="170" x2="1196" y2="170" stroke="#c68b35" stroke-width="1.5" stroke-dasharray="4 5"/>
-    <text x="1194" y="160" text-anchor="end" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#a36e20">£79.99 target</text>
-    <path d="M750 142 L790 148 L830 138 L870 161 L910 166 L950 198 L990 188 L1030 217 L1070 205 L1110 238 L1150 244 L1190 255" fill="none" stroke="#267653" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="1190" cy="255" r="4.5" fill="#267653" stroke="#fff" stroke-width="2"/>
-    <rect x="1032" y="270" width="164" height="34" rx="7" fill="#eef6f0"/>
-    <circle cx="1048" cy="287" r="3.5" fill="#267653"/>
-    <text x="1058" y="291" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="600" fill="#245c40">1 alert sent</text>
+  <desc id="desc">Know when the price drops. One alert when it reaches your number.</desc>
+  <defs>
+    <linearGradient id="g"><stop stop-color="#f2a4cb"/><stop offset="1" stop-color="#a768e6"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#d887d8" stop-opacity=".55"/><stop offset="1" stop-color="#a768e6" stop-opacity="0"/></radialGradient>
+    <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V7" stroke="#4a4a50" stroke-width="1.4"/></pattern>
+    <linearGradient id="t" gradientUnits="userSpaceOnUse" x1="952" x2="1178" y1="0" y2="0"><stop stop-color="#f2a4cb"/><stop offset="1" stop-color="#a768e6"/></linearGradient>
+  </defs>
+  <rect width="1280" height="360" rx="24" fill="#0e0e11"/>
+  <g font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+    <rect x="72" y="62" width="52" height="52" rx="26" fill="#222227"/>
+    <g transform="translate(86.0 76.0) scale(1.000)" fill="none" stroke="#f1efec" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.6" fill="#f1efec" stroke="none"/></g>
+    <text x="140.0" y="96.0" font-size="25" fill="#f1efec" font-weight="600" text-anchor="start" letter-spacing="-.5">price<tspan font-weight="400">watch</tspan></text>
+    <text x="70.0" y="196.0" font-size="54" fill="#f1efec" font-weight="500" text-anchor="start" letter-spacing="-2">Know when the</text>
+    <text x="70.0" y="254.0" font-size="54" fill="#f1efec" font-weight="500" text-anchor="start" letter-spacing="-2">price drops.</text>
+    <text x="72.0" y="298.0" font-size="19" fill="#aaa7a1" font-weight="400" text-anchor="start">One alert when it reaches your number.</text>
+    <rect x="640" y="36" width="568" height="288" rx="24" fill="#16161a" stroke="#fff" stroke-opacity=".07"/>
+    <rect x="656" y="52" width="268" height="256" rx="14" fill="#e9e7e2"/>
+    <rect x="672" y="127" width="236" height="92.0" rx="12" fill="#1b1b1f"/>
+    <rect x="683.3" y="138.3" width="11.8" height="11.8" rx="3.5" fill="url(#g)"/>
+    <rect x="697.7" y="138.3" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="712.1" y="138.3" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="726.5" y="138.3" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="740.9" y="138.3" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="755.3" y="138.3" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="769.7" y="138.3" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="784.1" y="138.3" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="798.5" y="138.3" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="812.9" y="138.3" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="827.3" y="138.3" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="841.7" y="138.3" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="856.1" y="138.3" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="870.5" y="138.3" width="26.2" height="11.8" rx="3.5" fill="#2b2b31"/>
+    <rect x="683.3" y="152.7" width="19.0" height="11.8" rx="3.5" fill="#2b2b31"/>
+    <rect x="704.9" y="152.7" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="719.3" y="152.7" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="733.7" y="152.7" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="748.1" y="152.7" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="762.5" y="152.7" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="776.9" y="152.7" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="791.3" y="152.7" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="805.7" y="152.7" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="820.1" y="152.7" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="834.5" y="152.7" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="848.9" y="152.7" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="863.3" y="152.7" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="877.7" y="152.7" width="19.0" height="11.8" rx="3.5" fill="#2b2b31"/>
+    <rect x="683.3" y="167.1" width="22.6" height="11.8" rx="3.5" fill="#2b2b31"/>
+    <rect x="708.5" y="167.1" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="722.9" y="167.1" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="737.3" y="167.1" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="751.7" y="167.1" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="766.1" y="167.1" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="780.5" y="167.1" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="794.9" y="167.1" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="809.3" y="167.1" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="823.7" y="167.1" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="838.1" y="167.1" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="852.5" y="167.1" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="866.9" y="167.1" width="29.8" height="11.8" rx="3.5" fill="#2b2b31"/>
+    <rect x="683.3" y="181.5" width="29.8" height="11.8" rx="3.5" fill="#2b2b31"/>
+    <rect x="715.7" y="181.5" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="730.1" y="181.5" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="744.5" y="181.5" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="758.9" y="181.5" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="773.3" y="181.5" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="787.7" y="181.5" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="802.1" y="181.5" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="816.5" y="181.5" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="830.9" y="181.5" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="845.3" y="181.5" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="859.7" y="181.5" width="22.6" height="11.8" rx="3.5" fill="#2b2b31"/>
+    <rect x="884.9" y="181.5" width="11.8" height="11.8" rx="3.5" fill="#3a3a41"/>
+    <rect x="683.3" y="195.9" width="15.4" height="11.8" rx="3.5" fill="#2b2b31"/>
+    <rect x="701.3" y="195.9" width="15.4" height="11.8" rx="3.5" fill="#2b2b31"/>
+    <rect x="719.3" y="195.9" width="15.4" height="11.8" rx="3.5" fill="#2b2b31"/>
+    <rect x="737.3" y="195.9" width="87.4" height="11.8" rx="3.5" fill="#2b2b31"/>
+    <rect x="827.3" y="195.9" width="15.4" height="11.8" rx="3.5" fill="#2b2b31"/>
+    <rect x="845.3" y="195.9" width="15.4" height="11.8" rx="3.5" fill="#2b2b31"/>
+    <rect x="863.3" y="195.9" width="15.4" height="11.8" rx="3.5" fill="#2b2b31"/>
+    <rect x="881.3" y="195.9" width="15.4" height="11.8" rx="3.5" fill="#2b2b31"/>
+    <text x="952.0" y="88.0" font-size="18" fill="#f1efec" font-weight="500" text-anchor="start">Mechanical Keyboard</text>
+    <text x="950.0" y="152.0" font-size="54" fill="url(#g)" font-weight="600" text-anchor="start" letter-spacing="-2">£77.49</text>
+    <text x="952.0" y="184.0" font-size="15" fill="#aaa7a1" font-weight="400" text-anchor="start">Your price £79.99</text>
+    <path d="M954.0 208V230" stroke="url(#t)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M963.6 208V230" stroke="url(#t)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M973.2 208V230" stroke="url(#t)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M982.8 208V230" stroke="url(#t)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M992.4 208V230" stroke="url(#t)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M1002.0 208V230" stroke="url(#t)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M1011.6 208V230" stroke="url(#t)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M1021.2 208V230" stroke="url(#t)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M1030.8 208V230" stroke="url(#t)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M1040.4 208V230" stroke="url(#t)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M1050.0 208V230" stroke="url(#t)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M1059.6 208V230" stroke="url(#t)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M1069.2 208V230" stroke="url(#t)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M1078.8 208V230" stroke="url(#t)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M1088.4 208V230" stroke="url(#t)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M1098.0 208V230" stroke="url(#t)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M1107.6 208V230" stroke="url(#t)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M1117.2 208V230" stroke="url(#t)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M1126.8 208V230" stroke="url(#t)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M1136.4 208V230" stroke="url(#t)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M1146.0 208V230" stroke="url(#t)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M1155.6 208V230" stroke="url(#t)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M1165.2 208V230" stroke="url(#t)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M1174.8 208V230" stroke="url(#t)" stroke-width="3" stroke-linecap="round"/>
+    <rect x="950.0" y="262" width="100" height="32" rx="16.0" fill="#222227" stroke="#fff" stroke-opacity=".07"/>
+    <g transform="translate(963.0 270.0) scale(0.667)" fill="none" stroke="#f1efec" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/></g>
+    <text x="1010.0" y="282.5" font-size="13" fill="#f1efec" font-weight="500" text-anchor="middle">Alerted</text>
   </g>
 </svg>

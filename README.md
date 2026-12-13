@@ -1,6 +1,6 @@
+<div align="center">
 
-
-<img width="1280" height="360" alt="banner" src="https://github.com/user-attachments/assets/30342a01-2619-438d-986f-6a233832f1c7" />
+<img src="docs/assets/banner.svg" alt="Price Watch: know when the price drops. One alert when it reaches your number." width="100%">
 
 <br>
 
@@ -21,20 +21,15 @@ Price Watch watches the things you care about and pings your phone **once** when
 
 Under the hood it's a **distributed job scheduler with exactly-once alerting**, essentially a market-data alerting system with a slower clock. Run one instance or five against the same Postgres: every target is polled on its own schedule, only one attempt's result ever counts, and every threshold crossing produces one notification on your phone, even if an instance is killed mid-flight.
 
-<table>
-<tr>
-<td width="55%" valign="middle">
-<img src="docs/assets/price-history.svg" alt="30-day price history with one alert and two failed polls shown as gaps" width="100%">
-</td>
-<td width="45%" valign="middle" align="center">
-!<img width="420" height="340" alt="notification" src="https://github.com/user-attachments/assets/40980729-2686-4d8d-8189-f2fd73c90665" /><div align="center">
-</td>
-</tr>
-<tr>
-<td align="center"><sub>Every poll is stored. Failed polls are gaps, never £0.</sub></td>
-<td align="center"><sub>One crossing, one notification.</sub></td>
-</tr>
-</table>
+<p align="center">
+  <img src="docs/assets/price-history.svg" alt="30 days of prices with one alert, and two failed checks shown as gaps" width="100%">
+  <br><sub>Every check is stored. Failed checks are gaps, never £0.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/assets/notification.svg" alt="The price crosses £79.99 once, wobbles around it, and the phone shows one notification" width="100%">
+  <br><sub>One crossing, one notification.</sub>
+</p>
 
 ---
 
