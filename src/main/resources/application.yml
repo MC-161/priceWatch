@@ -35,6 +35,8 @@ pricewatch:
     # and the connection closed, however the site is behaving.
     deadline: 30s
     max-body: 2MB
+    # The SSRF guard refuses private and internal addresses. Tests turn this on for their local stub sites.
+    allow-private-addresses: false
   scheduler:
     enabled: true
     # How often to check the job table. Not the poll interval: that's per target, in the table.

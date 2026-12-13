@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 class RetryAfterTest {
 
-    final PageFetcher fetcher = new PageFetcher(TestProps.defaults());
+    final PageFetcher fetcher = new PageFetcher(TestProps.defaults(), new UrlGuard(TestProps.defaults()));
 
     @Test
     void seconds() {
@@ -27,6 +27,12 @@ class RetryAfterTest {
     @Test
     void aDateInThePastMeansNow() {
         assertThat(fetcher.retryAfter("Wed, 21 Oct 2015 07:28:00 GMT")).isEqualTo(Duration.ZERO);
+    }
+
+    @Test
+    void neverMoreThanADay() {
+        assertThat(fetcher.retryAfter("9223372036854775807")).isEqualTo(Duration.ofDays(1));
+        assertThat(fetcher.retryAfter("Fri, 31 Dec 9999 23:59:59 GMT")).isEqualTo(Duration.ofDays(1));
     }
 
     @Test

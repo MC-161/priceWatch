@@ -2,6 +2,7 @@ package dev.pricewatch.target;
 
 import dev.pricewatch.poll.PollRecord;
 import dev.pricewatch.poll.PollRepository;
+import dev.pricewatch.poll.UrlGuard;
 import dev.pricewatch.price.Money;
 import dev.pricewatch.price.PriceParser;
 import dev.pricewatch.schedule.JobRepository;
@@ -35,13 +36,15 @@ public class TargetController {
     private final TargetRepository targets;
     private final PollRepository polls;
     private final JobRepository jobs;
+    private final UrlGuard guard;
 
     public TargetController(TargetService targetService, TargetRepository targets, PollRepository polls,
-            JobRepository jobs) {
+            JobRepository jobs, UrlGuard guard) {
         this.targetService = targetService;
         this.targets = targets;
         this.polls = polls;
         this.jobs = jobs;
+        this.guard = guard;
     }
 
     public record CreateTarget(
@@ -55,7 +58,7 @@ public class TargetController {
     @PostMapping
     public ResponseEntity<Target> create(@Valid @RequestBody CreateTarget req) {
         requireValidSelector(req.selector());
-        requireHost(req.url());
+        requireAllowedUrl(req.url());
         Money threshold = new Money(req.threshold(), currency(req.currency()));
         Target t = targetService.create(req.url(), req.selector(), threshold, req.intervalSeconds());
         return ResponseEntity.created(URI.create("/targets/" + t.id())).body(t);
@@ -92,11 +95,14 @@ public class TargetController {
         return polls.history(id, Math.min(limit, 1000));
     }
 
-    private static void requireHost(String url) {
+    private void requireAllowedUrl(String url) {
         try {
             Target.hostOf(url);
+            guard.check(url);
         } catch (IllegalArgumentException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid URL: " + url);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "That isn't a valid web address.");
+        } catch (UrlGuard.BlockedUrlException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         }
     }
 

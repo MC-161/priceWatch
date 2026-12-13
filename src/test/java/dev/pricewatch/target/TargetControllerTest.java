@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import dev.pricewatch.poll.PollRepository;
+import dev.pricewatch.poll.UrlGuard;
 import dev.pricewatch.price.Money;
 import dev.pricewatch.schedule.JobRepository;
 import java.time.Instant;
@@ -32,6 +33,9 @@ class TargetControllerTest {
 
     @MockitoBean
     TargetRepository targets;
+
+    @MockitoBean
+    UrlGuard guard;
 
     @MockitoBean
     PollRepository polls;

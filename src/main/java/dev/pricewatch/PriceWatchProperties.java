@@ -28,9 +28,10 @@ public record PriceWatchProperties(
      * @param deadline the whole fetch, connect to last byte. The read timeout alone isn't one:
      *     it restarts on every byte, so a site that drips slowly could outlast the lease.
      * @param maxBody responses larger than this are refused rather than read into memory
+     * @param allowPrivateAddresses turns off the SSRF address check; for tests against local stubs only
      */
     public record Http(@NotBlank String userAgent, @NotNull Duration connectTimeout, @NotNull Duration readTimeout,
-                       @NotNull Duration deadline, @NotNull DataSize maxBody) {
+                       @NotNull Duration deadline, @NotNull DataSize maxBody, boolean allowPrivateAddresses) {
     }
 
     /**

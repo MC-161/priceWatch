@@ -29,6 +29,9 @@ public class PollService {
             case RobotsPolicy.Verdict.Disallowed d -> {
                 return PollOutcome.FetchFailure.refused("disallowed by robots.txt");
             }
+            case RobotsPolicy.Verdict.Blocked b -> {
+                return PollOutcome.FetchFailure.refused(b.reason());
+            }
             case RobotsPolicy.Verdict.Unreachable u -> {
                 return PollOutcome.FetchFailure.network(u.reason());
             }
@@ -39,10 +42,10 @@ public class PollService {
         PageFetcher.Page page;
         try {
             page = fetcher.get(target.url());
-        } catch (PageFetcher.TooLargeException e) {
+        } catch (PageFetcher.TooLargeException | PageFetcher.BlockedException e) {
             return PollOutcome.FetchFailure.refused(e.getMessage());
         } catch (IOException e) {
-            return PollOutcome.FetchFailure.network(e.getClass().getSimpleName() + ": " + e.getMessage());
+            return PollOutcome.FetchFailure.network(PageFetcher.describe(e));
         }
         if (!page.ok()) {
             return PollOutcome.FetchFailure.http(page.status(), page.body(), page.retryAfter());

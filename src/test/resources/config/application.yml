@@ -1,0 +1,5 @@
+# Loaded on top of src/main/resources/application.yml in every test (Spring Boot reads
+# classpath:/config/ after classpath:/). Stub sites run on 127.0.0.1, which the SSRF guard refuses.
+pricewatch:
+  http:
+    allow-private-addresses: true

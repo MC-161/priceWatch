@@ -4,6 +4,7 @@ import dev.pricewatch.PriceWatchProperties;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.net.URI;
+import java.net.UnknownHostException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -47,8 +48,11 @@ import org.springframework.stereotype.Component;
 @Component
 public class PageFetcher {
 
-    /** @param retryAfter from the Retry-After header, or null */
-    public record Page(int status, String body, Duration retryAfter) {
+    /**
+     * @param retryAfter from the Retry-After header, or null
+     * @param location from the Location header, or null; redirects are followed before a Page is returned
+     */
+    public record Page(int status, String body, Duration retryAfter, String location) {
         public boolean ok() {
             return status >= 200 && status < 300;
         }
@@ -61,6 +65,13 @@ public class PageFetcher {
         }
     }
 
+    /** {@link UrlGuard} refused the address, or an address a redirect led to. Our rule, not the site's fault. */
+    public static class BlockedException extends IOException {
+        BlockedException(String message) {
+            super(message);
+        }
+    }
+
     /** The whole fetch took longer than {@code pricewatch.http.deadline}. */
     public static class DeadlineExceededException extends IOException {
         DeadlineExceededException(Duration deadline) {
@@ -68,18 +79,26 @@ public class PageFetcher {
         }
     }
 
+    private static final int MAX_REDIRECTS = 5;
+    /** However long a site asks us to wait, look again after a day. Also keeps the arithmetic in range. */
+    static final Duration MAX_RETRY_AFTER = Duration.ofDays(1);
+
     private final HttpClient client;
+    private final UrlGuard guard;
     private final String userAgent;
     private final Duration headersTimeout;
     private final Duration deadline;
     private final long maxBytes;
     private final Clock clock = Clock.systemUTC();
 
-    public PageFetcher(PriceWatchProperties props) {
+    public PageFetcher(PriceWatchProperties props, UrlGuard guard) {
         var http = props.http();
+        this.guard = guard;
         this.client = HttpClient.newBuilder()
                 .connectTimeout(http.connectTimeout())
-                .followRedirects(HttpClient.Redirect.NORMAL)
+                // Followed by hand, below, so every hop goes through the guard: a public page
+                // must not be able to redirect us to an internal address.
+                .followRedirects(HttpClient.Redirect.NEVER)
                 .version(HttpClient.Version.HTTP_1_1)
                 .build();
         this.userAgent = http.userAgent();
@@ -91,11 +110,45 @@ public class PageFetcher {
     /**
      * Returns the response whatever its status.
      *
-     * @throws TooLargeException or {@link DeadlineExceededException} for our own limits; any other
-     *     IOException for a network failure
+     * @throws TooLargeException, {@link DeadlineExceededException} or {@link BlockedException} for our
+     *     own limits; any other IOException for a network failure
      */
     public Page get(String url) throws IOException {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+        long giveUpAt = System.nanoTime() + deadline.toNanos();
+        URI current = URI.create(url);
+        for (int hop = 0; ; hop++) {
+            try {
+                guard.check(current.toString());
+            } catch (UrlGuard.UnknownSiteException e) {
+                // Usually this computer is offline. As a refusal it would look like the address's
+                // fault, and wouldn't be tried again soon.
+                throw new UnknownHostException(current.getHost());
+            } catch (UrlGuard.BlockedUrlException e) {
+                throw new BlockedException(e.getMessage());
+            }
+            Page page = once(current, giveUpAt);
+            String location = page.location();
+            if (page.status() / 100 != 3 || location == null) {
+                return page;
+            }
+            if (hop == MAX_REDIRECTS) {
+                throw new IOException("more than " + MAX_REDIRECTS + " redirects");
+            }
+            try {
+                // Shops send spaces in redirects, and browsers accept them.
+                current = current.resolve(location.strip().replace(" ", "%20"));
+            } catch (IllegalArgumentException e) {
+                throw new IOException("the site redirected to an address that isn't valid");
+            }
+        }
+    }
+
+    private Page once(URI uri, long giveUpAtNanos) throws IOException {
+        long remaining = giveUpAtNanos - System.nanoTime();
+        if (remaining <= 0) {
+            throw new DeadlineExceededException(deadline);
+        }
+        HttpRequest request = HttpRequest.newBuilder(uri)
                 .timeout(headersTimeout)
                 .header("User-Agent", userAgent)
                 .GET()
@@ -103,19 +156,24 @@ public class PageFetcher {
         CompletableFuture<HttpResponse<String>> exchange =
                 client.sendAsync(request, info -> new CappedBody(maxBytes));
         try {
-            HttpResponse<String> res = exchange.get(deadline.toMillis(), TimeUnit.MILLISECONDS);
+            HttpResponse<String> res = exchange.get(remaining, TimeUnit.NANOSECONDS);
             return new Page(res.statusCode(), res.body(),
-                    retryAfter(res.headers().firstValue("Retry-After").orElse(null)));
+                    retryAfter(res.headers().firstValue("Retry-After").orElse(null)),
+                    res.headers().firstValue("Location").orElse(null));
         } catch (TimeoutException e) {
             exchange.cancel(true); // closes the connection
             throw new DeadlineExceededException(deadline);
         } catch (ExecutionException e) {
             Throwable cause = e.getCause();
+            // HttpClient wraps the real cause (ConnectException and so on) one level down.
+            while (cause instanceof IOException io && io.getMessage() == null && io.getCause() instanceof IOException inner) {
+                cause = inner;
+            }
             throw cause instanceof IOException io ? io : new IOException(cause);
         } catch (InterruptedException e) {
             exchange.cancel(true);
             Thread.currentThread().interrupt();
-            throw new InterruptedIOException("interrupted while fetching " + url);
+            throw new InterruptedIOException("interrupted while fetching " + uri);
         }
     }
 
@@ -167,8 +225,31 @@ public class PageFetcher {
         }
     }
 
-    /** Retry-After is either whole seconds or an HTTP date. Anything unreadable is ignored. */
+    /**
+     * A failure in words a person can act on. Java's network exceptions often have no message at
+     * all (a refused connection is just "null"), which is what used to reach the UI.
+     */
+    public static String describe(IOException e) {
+        String detail = e.getMessage() == null || e.getMessage().isBlank() ? null : e.getMessage();
+        return switch (e) {
+            case java.net.ConnectException c -> "the site refused the connection";
+            case java.net.http.HttpConnectTimeoutException t -> "the site didn't answer in time";
+            case java.net.http.HttpTimeoutException t -> "the site took too long to start answering";
+            case java.net.UnknownHostException u -> "couldn't find a site with that name";
+            case java.nio.channels.ClosedChannelException c -> "the connection closed before the page arrived";
+            case java.io.EOFException eof -> "the connection closed before the page arrived";
+            case javax.net.ssl.SSLException ssl -> "the site's secure connection failed" + (detail == null ? "" : " (" + detail + ")");
+            default -> detail != null ? detail : e.getClass().getSimpleName();
+        };
+    }
+
+    /** Retry-After is either whole seconds or an HTTP date. Anything unreadable is ignored. At most a day. */
     Duration retryAfter(String header) {
+        Duration asked = readRetryAfter(header);
+        return asked != null && asked.compareTo(MAX_RETRY_AFTER) > 0 ? MAX_RETRY_AFTER : asked;
+    }
+
+    private Duration readRetryAfter(String header) {
         if (header == null || header.isBlank()) {
             return null;
         }
