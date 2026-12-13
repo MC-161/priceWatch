@@ -1,5 +1,7 @@
 package dev.pricewatch.poll;
 
+import dev.pricewatch.price.Money;
+import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
@@ -40,6 +42,15 @@ public class PollRepository {
                     .param("error", f.reason());
         };
         return stmt.query(PollRepository::map).single();
+    }
+
+    /** A price the person entered. Nothing was fetched, so there's no HTTP status and no body. */
+    public PollRecord insertEntered(long targetId, Money price) {
+        return jdbc.sql("INSERT INTO poll (target_id, status, price) VALUES (:id, 'OK', :price) RETURNING " + COLUMNS)
+                .param("id", targetId)
+                .param("price", price.amount())
+                .query(PollRepository::map)
+                .single();
     }
 
     public List<PollRecord> history(long targetId, int limit) {

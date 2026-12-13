@@ -1,9 +1,13 @@
 package dev.pricewatch.target;
 
+import dev.pricewatch.alert.AlertService;
+import dev.pricewatch.poll.PollRecord;
+import dev.pricewatch.poll.PollRepository;
 import dev.pricewatch.price.Money;
 import dev.pricewatch.schedule.JobRepository;
 import dev.pricewatch.source.SourceHealth;
 import java.math.BigDecimal;
+import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,12 +18,17 @@ public class TargetService {
     private final TargetRepository targets;
     private final JobRepository jobs;
     private final SourceHealth sources;
+    private final PollRepository polls;
+    private final AlertService alerts;
     private final JdbcClient jdbc;
 
-    public TargetService(TargetRepository targets, JobRepository jobs, SourceHealth sources, JdbcClient jdbc) {
+    public TargetService(TargetRepository targets, JobRepository jobs, SourceHealth sources,
+            PollRepository polls, AlertService alerts, JdbcClient jdbc) {
         this.targets = targets;
         this.jobs = jobs;
         this.sources = sources;
+        this.polls = polls;
+        this.alerts = alerts;
         this.jdbc = jdbc;
     }
 
@@ -30,10 +39,44 @@ public class TargetService {
     /** Target and job commit together. Half of this would be a target that never polls. */
     @Transactional
     public Target create(String name, String url, String selector, Money threshold, int intervalSeconds, String imageUrl) {
-        Target t = targets.insert(name, url, selector, threshold, intervalSeconds, imageUrl);
+        Target t = targets.insert(name, url, selector, threshold, intervalSeconds, imageUrl, false);
         jobs.insert(t.id());
         sources.register(t.host());
         return t;
+    }
+
+    /**
+     * A target whose prices the person enters, for a shop that refuses automated requests. It gets
+     * no job and no source, so nothing ever fetches it. Its first price is saved with it.
+     */
+    @Transactional
+    public Target createManual(String name, String url, Money threshold, int remindSeconds, Money price, String imageUrl) {
+        Target t = targets.insert(name, url, Target.NO_SELECTOR, threshold, remindSeconds, imageUrl, true);
+        save(t, price);
+        return t;
+    }
+
+    /**
+     * Save a price the person read off the page. It goes through the same alert rule as a polled
+     * price, in the same transaction.
+     *
+     * @return empty if there's no such target
+     * @throws IllegalStateException if Price Watch checks this target itself
+     */
+    @Transactional
+    public Optional<PollRecord> enterPrice(long id, BigDecimal price) {
+        return targets.findByIdForUpdate(id).map(t -> {
+            if (!t.manual()) {
+                throw new IllegalStateException("target " + id + " is not manual");
+            }
+            return save(t, new Money(price, t.threshold().currency()));
+        });
+    }
+
+    private PollRecord save(Target t, Money price) {
+        PollRecord saved = polls.insertEntered(t.id(), price);
+        alerts.onPrice(t, price);
+        return saved;
     }
 
     /**

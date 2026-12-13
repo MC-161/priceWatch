@@ -23,6 +23,7 @@ public class TargetViews {
      * @param lastPrice the latest successful price, which may be older than the last poll
      * @param polling a poll is in flight right now (a live claim)
      * @param attention why this row needs a look, worded for a person; empty when all is well
+     * @param manual the person enters the prices; intervalSeconds is how often to remind them
      * @param recentPrices the last {@value #RECENT} successful prices, oldest first, for a sparkline
      */
     public record TargetView(long id, String name, String url, String host, String imageUrl, String selector, String currency,
@@ -31,13 +32,14 @@ public class TargetViews {
                              Instant lastPolledAt, String lastStatus, String lastError, Integer lastHttpStatus,
                              Instant nextDueAt, boolean polling, String sourceBreaker, int sourceFailures,
                              Instant sourceNextAllowedAt, Instant sourceOpenUntil, int failedAlerts,
-                             List<String> attention, List<BigDecimal> recentPrices) {
+                             List<String> attention, List<BigDecimal> recentPrices,
+                             boolean manual) {
     }
 
     static final int RECENT = 30;
 
     private static final String SELECT = """
-            SELECT t.id, t.name, t.url, t.host, t.image_url, t.selector, t.currency, t.threshold, t.interval_seconds, t.created_at,
+            SELECT t.id, t.name, t.url, t.host, t.image_url, t.selector, t.currency, t.threshold, t.interval_seconds, t.created_at, t.manual,
                    COALESCE(a.state, 'ARMED') AS alert_state,
                    ok.price AS last_price, ok.polled_at AS last_price_at,
                    lp.polled_at AS last_polled_at, lp.status AS last_status, lp.error AS last_error,
@@ -87,7 +89,12 @@ public class TargetViews {
         int failedAlerts = rs.getInt("failed_alerts");
 
         List<String> attention = new ArrayList<>();
+        boolean manual = rs.getBoolean("manual");
         Instant lastPriceAt = instant(rs, "last_price_at");
+        if (manual && lastPriceAt != null
+                && lastPriceAt.plusSeconds(rs.getInt("interval_seconds")).isBefore(Instant.now())) {
+            attention.add("Time to look up the price again");
+        }
         List<BigDecimal> recent = prices(rs);
         if (lastStatus != null && !lastStatus.equals("OK")) {
             attention.add(switch (lastStatus) {
@@ -97,7 +104,9 @@ public class TargetViews {
                         : "Last poll couldn't load the page" + (lastError == null ? "" : ": " + lastError);
             });
         }
-        if (!"CLOSED".equals(breaker)) {
+        if (manual) {
+            // Nothing is fetched, so the health of the site doesn't matter here.
+        } else if (!"CLOSED".equals(breaker)) {
             // No times in these sentences: the UI formats sourceOpenUntil and sourceNextAllowedAt
             // in the reader's own time zone.
             attention.add("This site keeps failing, so checks are paused for a while");
@@ -117,7 +126,7 @@ public class TargetViews {
                 rs.getBigDecimal("last_price"), lastPriceAt, instant(rs, "last_polled_at"),
                 lastStatus, lastError, rs.getObject("last_http_status", Integer.class), instant(rs, "next_due_at"),
                 rs.getBoolean("polling"), breaker, rs.getInt("failures"), nextAllowed, openUntil, failedAlerts,
-                List.copyOf(attention), recent);
+                List.copyOf(attention), recent, manual);
     }
 
     private static List<BigDecimal> prices(ResultSet rs) throws SQLException {

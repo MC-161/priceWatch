@@ -67,6 +67,28 @@ public class TargetController {
             @Size(max = 2048) @Pattern(regexp = "https?://.+", message = "The picture's address must start with http:// or https://") String imageUrl) {
     }
 
+    /** For a shop that refuses automated requests: the person enters the price, now and later. */
+    public record CreateManualTarget(
+            @Size(max = 120, message = "Keep the name under 120 characters") String name,
+            @NotBlank(message = "Enter the page's address")
+            @Pattern(regexp = "https?://.+", message = "The address must start with http:// or https://") String url,
+            @NotNull(message = "Enter the price on the page now")
+            @DecimalMin(value = "0", inclusive = false, message = "The price must be more than zero")
+            @Digits(integer = 15, fraction = 4, message = "Use at most 4 decimal places") BigDecimal price,
+            @NotNull(message = "Enter the price to alert at")
+            @DecimalMin(value = "0", inclusive = false, message = "The alert price must be more than zero")
+            @Digits(integer = 15, fraction = 4, message = "Use at most 4 decimal places") BigDecimal threshold,
+            @NotBlank @Pattern(regexp = "[A-Z]{3}", message = "Use a three-letter currency code, such as GBP") String currency,
+            @Min(value = 3600, message = "Remind at most once an hour") int intervalSeconds,
+            @Size(max = 2048) @Pattern(regexp = "https?://.+", message = "The picture's address must start with http:// or https://") String imageUrl) {
+    }
+
+    public record EnterPrice(
+            @NotNull(message = "Enter the price on the page now")
+            @DecimalMin(value = "0", inclusive = false, message = "The price must be more than zero")
+            @Digits(integer = 15, fraction = 4, message = "Use at most 4 decimal places") BigDecimal price) {
+    }
+
     /** Every field optional: only those present change. */
     public record UpdateTarget(
             @Size(max = 120, message = "Keep the name under 120 characters") String name,
@@ -83,6 +105,26 @@ public class TargetController {
         Target t = targetService.create(blankToNull(req.name()), req.url(), req.selector(), threshold, req.intervalSeconds(),
                 guard.safePicture(req.imageUrl()));
         return ResponseEntity.created(URI.create("/targets/" + t.id())).body(t);
+    }
+
+    @PostMapping("/manual")
+    public ResponseEntity<Target> createManual(@Valid @RequestBody CreateManualTarget req) {
+        requireAllowedUrl(req.url());
+        Currency currency = currency(req.currency());
+        Target t = targetService.createManual(blankToNull(req.name()), req.url(), new Money(req.threshold(), currency),
+                req.intervalSeconds(), new Money(req.price(), currency), guard.safePicture(req.imageUrl()));
+        return ResponseEntity.created(URI.create("/targets/" + t.id())).body(t);
+    }
+
+    /** Save a price the person read off the page themselves. Only for manual targets. */
+    @PostMapping("/{id}/price")
+    public PollRecord enterPrice(@PathVariable long id, @Valid @RequestBody EnterPrice req) {
+        try {
+            return targetService.enterPrice(id, req.price())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No target " + id));
+        } catch (IllegalStateException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Price Watch checks this product's price itself.");
+        }
     }
 
     @GetMapping
@@ -117,7 +159,10 @@ public class TargetController {
      */
     @PostMapping("/{id}/poll")
     public ResponseEntity<Void> pollSoon(@PathVariable long id) {
-        get(id);
+        if (get(id).manual()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This shop blocks automatic checks. Look the price up and enter it instead.");
+        }
         if (pause.isPaused()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Checks are paused. Resume them first.");
         }

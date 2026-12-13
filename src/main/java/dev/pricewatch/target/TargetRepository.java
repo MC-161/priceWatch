@@ -19,10 +19,11 @@ public class TargetRepository {
         this.jdbc = jdbc;
     }
 
-    public Target insert(String name, String url, String selector, Money threshold, int intervalSeconds, String imageUrl) {
+    public Target insert(String name, String url, String selector, Money threshold, int intervalSeconds, String imageUrl,
+            boolean manual) {
         return jdbc.sql("""
-                        INSERT INTO target (name, url, host, selector, currency, threshold, interval_seconds, image_url)
-                        VALUES (:name, :url, :host, :selector, :currency, :threshold, :interval, :image)
+                        INSERT INTO target (name, url, host, selector, currency, threshold, interval_seconds, image_url, manual)
+                        VALUES (:name, :url, :host, :selector, :currency, :threshold, :interval, :image, :manual)
                         RETURNING *
                         """)
                 .param("name", name)
@@ -33,12 +34,18 @@ public class TargetRepository {
                 .param("threshold", threshold.amount())
                 .param("interval", intervalSeconds)
                 .param("image", imageUrl)
+                .param("manual", manual)
                 .query(TargetRepository::map)
                 .single();
     }
 
     public Optional<Target> findById(long id) {
         return jdbc.sql("SELECT * FROM target WHERE id = :id").param("id", id).query(TargetRepository::map).optional();
+    }
+
+    /** Locks the row until the transaction ends, so an edit can't land between reading it and deciding. */
+    public Optional<Target> findByIdForUpdate(long id) {
+        return jdbc.sql("SELECT * FROM target WHERE id = :id FOR UPDATE").param("id", id).query(TargetRepository::map).optional();
     }
 
     public List<Target> findAll() {
@@ -84,6 +91,7 @@ public class TargetRepository {
                 new Money(threshold, currency),
                 rs.getInt("interval_seconds"),
                 rs.getTimestamp("created_at").toInstant(),
-                rs.getString("image_url"));
+                rs.getString("image_url"),
+                rs.getBoolean("manual"));
     }
 }

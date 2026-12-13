@@ -64,7 +64,7 @@ class TargetControllerTest {
     void validTargetPassesValidation() throws Exception {
         when(targetService.create(any(), any(), any(), any(), anyInt(), any()))
                 .thenReturn(new Target(1, "https://shop.example/a", "shop.example", null, ".price",
-                        Money.of("49.99", "GBP"), 900, Instant.EPOCH, null));
+                        Money.of("49.99", "GBP"), 900, Instant.EPOCH, null, false));
 
         create("GBP", "49.99", ".price").andExpect(status().isCreated());
         create("GBP", "49.99", "json-ld:[@type=Product]/offers/price").andExpect(status().isCreated());
