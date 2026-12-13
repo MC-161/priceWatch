@@ -1,4 +1,7 @@
 import { api, ago, esc, icon, statusBadge, refreshEvery } from './common.js';
+import { mountBrowser } from './browser.js';
+
+mountBrowser(document.getElementById('browser-state'));
 
 const content = document.getElementById('content');
 content.addEventListener('click', e => { if (e.target.closest('[data-reload]')) location.reload(); });

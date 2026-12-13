@@ -1,6 +1,7 @@
 package dev.pricewatch.extension;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.io.IOException;
 import java.time.Instant;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,14 +22,26 @@ class ExtensionSettingsController {
     }
 
     private final ExtensionLinks links;
+    private final ExtensionFolder folder;
 
-    ExtensionSettingsController(ExtensionLinks links) {
+    ExtensionSettingsController(ExtensionLinks links, ExtensionFolder folder) {
+        this.folder = folder;
         this.links = links;
     }
 
     @GetMapping
     Connection connection() {
         return new Connection(links.count(), links.lastUsed().orElse(null));
+    }
+
+    /** Puts the extension in a folder and shows it, for the person to give to their browser. */
+    @PostMapping("/folder")
+    ExtensionFolder.Shown folder() {
+        try {
+            return folder.show();
+        } catch (IOException e) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Couldn't write the extension's folder. Is the disk full?", e);
+        }
     }
 
     @PostMapping("/code")

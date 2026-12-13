@@ -188,6 +188,24 @@ export function toast(message, { action, onAction, ms = 5000 } = {}) {
   return close;
 }
 
+/** Copies text; if the browser refuses, selects `from` so the keyboard can. */
+export async function copy(text, from, said) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(said);
+  } catch {
+    getSelection().selectAllChildren(from);
+    if (document.execCommand('copy')) return toast(said); // older, but works where the newer one is refused
+    toast('Selected. Press ⌘C or Ctrl+C to copy it.');
+  }
+}
+
+/** A row of choices where one is picked; `pick` gets its value. */
+export function choice(name, options, current) {
+  return `<div class="chips" role="group" aria-label="${esc(name)}">${options.map(([value, text]) =>
+    `<button type="button" class="chip" data-pick="${esc(value)}" aria-pressed="${value === current}">${esc(text)}</button>`).join('')}</div>`;
+}
+
 /** Mark a button busy for the length of `work`, so it can't be pressed twice. */
 export async function busy(button, work) {
   button.setAttribute('aria-busy', 'true');

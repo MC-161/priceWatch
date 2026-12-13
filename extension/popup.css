@@ -1,0 +1,40 @@
+/* The app's colours and shapes (src/main/resources/static/css/app.css), cut down to one small panel. */
+:root {
+  --frame: #f3f2ef; --panel: #f9f8f6; --field: #ffffff; --ink: #151515; --soft: #66645f; --rule: #dfddd7;
+  --bad: #b3261e; --focus: #7a3fd1; --hero: #131313; --hero-ink: #f5f3f0; --hero-soft: #b9b5ae;
+  --grad-a: #f2a4cb; --grad-b: #a768e6;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --frame: #0e0e11; --panel: #16161a; --field: #222227; --ink: #f1efec; --soft: #aaa7a1; --rule: #2a2a30;
+    --bad: #ff8a80; --focus: #c9a2ff; --hero: #050505;
+    color-scheme: dark;
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; width: 340px; padding: 16px; background: var(--frame); color: var(--ink); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+header svg { width: 18px; height: 18px; }
+h1 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
+h2 { margin: 0; font-size: 15px; line-height: 1.35; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+p { margin: 0; }
+main { display: grid; gap: 14px; }
+form { display: grid; gap: 14px; }
+.soft { color: var(--soft); font-size: 13px; }
+.error { color: var(--bad); font-size: 13px; }
+label { display: grid; gap: 6px; font-size: 13px; font-weight: 500; }
+input, select { width: 100%; height: 40px; padding: 0 14px; border: 1px solid var(--rule); border-radius: 20px; background: var(--field); color: var(--ink); font: inherit; font-size: 14px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.code { font-size: 20px; letter-spacing: 0.2em; text-align: center; }
+button { height: 40px; padding: 0 18px; border: 0; border-radius: 20px; background: var(--ink); color: var(--frame); font: inherit; font-weight: 600; cursor: pointer; }
+button:hover { opacity: 0.88; }
+button:disabled { opacity: 0.5; cursor: default; }
+button.quiet { background: var(--field); color: var(--ink); border: 1px solid var(--rule); }
+:is(a, button, input, select):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.now { display: grid; gap: 2px; padding: 16px 18px; border-radius: 20px; background: var(--hero); color: var(--hero-ink); border: 1px solid var(--rule); }
+.now .amount { font-size: 30px; line-height: 1.2; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.now .soft { color: var(--hero-soft); }
+.now.hit { border-color: var(--grad-b); }
+.now.hit::after { content: ""; height: 4px; margin-top: 10px; border-radius: 2px; background: linear-gradient(90deg, var(--grad-a), var(--grad-b)); }

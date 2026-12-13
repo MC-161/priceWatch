@@ -127,6 +127,22 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
+            <!-- The browser extension travels inside the jar, so the setup guide can hand it over. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>browser-extension</id>
+                        <phase>process-resources</phase>
+                        <goals><goal>copy-resources</goal></goals>
+                        <configuration>
+                            <outputDirectory>${project.build.outputDirectory}/browser-extension</outputDirectory>
+                            <resources><resource><directory>extension</directory><filtering>false</filtering><excludes><exclude>**/.DS_Store</exclude></excludes></resource></resources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <!-- *Test = unit tests (surefire, no Docker); *IT = integration tests against real Postgres (failsafe) -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

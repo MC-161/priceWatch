@@ -76,6 +76,7 @@ function offerByHand(url, reason) {
     <p>${esc(reason)} You can still track it here: enter the price yourself, and Price Watch keeps the
       history, reminds you to look again and alerts you at your price.</p>
     ${byHandForm(url)}
+    <p class="hint">To skip the typing, <a href="/status#browser">connect the browser extension</a>: it saves the price when you open the page.</p>
     <p class="hint">Is it sold somewhere else too? Paste that shop's page above and the checks may be automatic.</p></div>`;
   wireByHand();
   document.getElementById('now').focus();
