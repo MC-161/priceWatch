@@ -18,17 +18,21 @@ class SchedulingConfig {
 
     private final Scheduler scheduler;
     private final AlertDispatcher dispatcher;
+    private final Pause pause;
 
-    SchedulingConfig(Scheduler scheduler, AlertDispatcher dispatcher) {
+    SchedulingConfig(Scheduler scheduler, AlertDispatcher dispatcher, Pause pause) {
         this.scheduler = scheduler;
         this.dispatcher = dispatcher;
+        this.pause = pause;
     }
 
     // fixedDelay waits for the previous run to finish, so runs can't overlap or pile up. The tick
     // only claims and hands out work, so it's quick; the polls run on the Scheduler's workers.
     @Scheduled(fixedDelayString = "${pricewatch.scheduler.tick}")
     void heartbeat() {
-        scheduler.tick();
+        if (!pause.isPaused()) {
+            scheduler.tick();
+        }
     }
 
     @Scheduled(fixedDelayString = "${pricewatch.alert.dispatch-tick}")

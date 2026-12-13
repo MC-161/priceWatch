@@ -10,6 +10,7 @@ import dev.pricewatch.poll.PollRepository;
 import dev.pricewatch.poll.UrlGuard;
 import dev.pricewatch.price.Money;
 import dev.pricewatch.schedule.JobRepository;
+import dev.pricewatch.schedule.Pause;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -42,6 +43,9 @@ class TargetControllerTest {
 
     @MockitoBean
     JobRepository jobs;
+
+    @MockitoBean
+    Pause pause;
 
     @ParameterizedTest
     @CsvSource({

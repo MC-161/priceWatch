@@ -6,6 +6,7 @@ import dev.pricewatch.poll.UrlGuard;
 import dev.pricewatch.price.Money;
 import dev.pricewatch.price.PriceParser;
 import dev.pricewatch.schedule.JobRepository;
+import dev.pricewatch.schedule.Pause;
 import dev.pricewatch.target.TargetViews.TargetView;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
@@ -41,14 +42,16 @@ public class TargetController {
     private final PollRepository polls;
     private final JobRepository jobs;
     private final UrlGuard guard;
+    private final Pause pause;
 
     public TargetController(TargetService targetService, TargetViews views, PollRepository polls,
-            JobRepository jobs, UrlGuard guard) {
+            JobRepository jobs, UrlGuard guard, Pause pause) {
         this.targetService = targetService;
         this.views = views;
         this.polls = polls;
         this.jobs = jobs;
         this.guard = guard;
+        this.pause = pause;
     }
 
     public record CreateTarget(
@@ -115,6 +118,9 @@ public class TargetController {
     @PostMapping("/{id}/poll")
     public ResponseEntity<Void> pollSoon(@PathVariable long id) {
         get(id);
+        if (pause.isPaused()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Checks are paused. Resume them first.");
+        }
         jobs.dueNow(id);
         return ResponseEntity.accepted().location(URI.create("/targets/" + id + "/history")).build();
     }
