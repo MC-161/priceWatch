@@ -128,7 +128,9 @@ class PhoneAlertsIT {
     }
 
     private boolean connected() {
-        return phone().path("connected").asBoolean();
+        boolean connected = phone().path("connected").asBoolean();
+        assertThat(rest.getForObject("/system/setup", JsonNode.class).path("phone").asBoolean()).isEqualTo(connected);
+        return connected;
     }
 
     private JsonNode turnOn() {

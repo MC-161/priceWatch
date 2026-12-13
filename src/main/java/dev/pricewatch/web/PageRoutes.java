@@ -16,6 +16,7 @@ class PageRoutes implements WebMvcConfigurer {
     public void addViewControllers(ViewControllerRegistry registry) {
         registry.addViewController("/add").setViewName("forward:/add.html");
         registry.addViewController("/watch/{id:\\d+}").setViewName("forward:/watch.html");
+        registry.addViewController("/setup").setViewName("forward:/setup.html");
         registry.addViewController("/status").setViewName("forward:/status.html");
     }
 }

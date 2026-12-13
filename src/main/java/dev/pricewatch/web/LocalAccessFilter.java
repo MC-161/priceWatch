@@ -125,7 +125,7 @@ class LocalAccessFilter extends OncePerRequestFilter {
         PATHS.setRemoveSemicolonContent(true);
     }
 
-    private static final Set<String> OPEN_PAGES = Set.of("/", "/add", "/status", "/index.html", "/add.html",
+    private static final Set<String> OPEN_PAGES = Set.of("/", "/add", "/status", "/setup", "/setup.html", "/index.html", "/add.html",
             "/watch.html", "/status.html", "/favicon.svg", "/actuator/health", "/error", "/desktop/ready");
 
     /**

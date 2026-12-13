@@ -297,6 +297,19 @@ class ApiIT {
     }
 
     @Test
+    void theSetupGuideKnowsWhatIsDone() {
+        assertThat(rest.getForEntity("/setup", String.class).getBody()).contains("Set up Price Watch");
+        JsonNode before = rest.getForObject("/system/setup", JsonNode.class);
+        assertThat(before.path("finished").asBoolean()).isFalse();
+        assertThat(before.path("phone").asBoolean()).isFalse();
+        create("Setup", shop.url("/k2"), ".price", "50");
+        rest.postForEntity("/system/setup/finish", null, Void.class);
+        JsonNode after = rest.getForObject("/system/setup", JsonNode.class);
+        assertThat(after.path("products").asLong()).isEqualTo(before.path("products").asLong() + 1);
+        assertThat(after.path("finished").asBoolean()).isTrue();
+    }
+
+    @Test
     void aPriceCannotBeEnteredForAProductPriceWatchChecksItself() {
         long id = rest.postForEntity("/targets", Map.of("url", shop.url("/k2"), "selector", ".price", "threshold", "50",
                 "currency", "GBP", "intervalSeconds", 900), JsonNode.class).getBody().path("id").asLong();

@@ -137,7 +137,7 @@ function render() {
   if (visible.length === 0) {
     content.innerHTML = `<div class="empty"><h2>Nothing on your watchlist yet</h2>
       <p>Add a product page and the price you'd pay. Price Watch checks it for you and tells you once when it gets there.</p>
-      <a class="btn btn-dark" href="/add">${icon('plus')}Add a product</a></div>`;
+      <div class="inline-row"><a class="btn btn-dark" href="/add">${icon('plus')}Add a product</a><a class="btn" href="/setup">Open the setup guide</a></div></div>`;
     return;
   }
   const shown = visible
@@ -150,9 +150,31 @@ function render() {
         <button class="btn btn-dark" type="button" data-filter="all">Show all ${visible.length}</button></div>`;
 }
 
+/** The first time, with nothing here yet, go straight to the guide. After that it's a card until it's done or hidden. */
+function offerSetup(setup) {
+  const left = [!setup.phone && 'phone alerts', !setup.browsers && 'the browser extension'].filter(Boolean);
+  if (setup.finished || !left.length) return false;
+  if (!targets.length && !sessionStorage.getItem('setup-offered')) {
+    sessionStorage.setItem('setup-offered', '1');
+    location.replace('/setup');
+    return true;
+  }
+  const box = document.getElementById('setup-card');
+  box.innerHTML = `<div class="setup-card"><p><strong>Finish setting up.</strong> Still to connect: ${left.join(' and ')}.</p>
+    <div class="inline-row"><a class="btn btn-primary" href="/setup">Continue</a><button class="btn btn-quiet" type="button">Hide</button></div></div>`;
+  box.querySelector('button').addEventListener('click', e => busy(e.currentTarget, async () => {
+    await api('/system/setup/finish', { method: 'POST' });
+    box.innerHTML = '';
+    toast('Hidden. The setup guide is always on the Status page.');
+  }).catch(err => toast(err.message)));
+  return false;
+}
+
 async function load() {
   try {
-    targets = await api('/targets');
+    const [found, setup] = await Promise.all([api('/targets'), loaded ? null : api('/system/setup').catch(() => null)]);
+    targets = found;
+    if (setup && offerSetup(setup)) return;
     loaded = true;
     content.removeAttribute('aria-busy');
     render();

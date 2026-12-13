@@ -46,7 +46,7 @@ function showProblem(err) {
 
 function showConnect() {
   view.innerHTML = `<form><h2>Connect this browser</h2>
-    <p class="soft">In Price Watch, open Status, choose “Connect a browser”, get a code and type it here.</p>
+    <p class="soft">In Price Watch, open the setup guide’s “Browser extension” step, get a code and type it here.</p>
     <label>Code<input class="code" name="code" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="000 0000" required autofocus></label>
     <p class="error" role="alert"></p><button type="submit">Connect</button></form>`;
   view.querySelector('input').focus();

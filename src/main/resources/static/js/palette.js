@@ -15,6 +15,7 @@ let active = 0;
 const PAGES = [
   { kind: 'page', text: 'Watchlist', hint: 'All your products', href: '/', ic: 'tag' },
   { kind: 'page', text: 'Add a product', hint: 'Paste a product page', href: '/add', ic: 'plus' },
+  { kind: 'page', text: 'Setup guide', hint: 'Phone alerts and browser extension', href: '/setup', ic: 'check' },
   { kind: 'page', text: 'Status', hint: 'Checks, alerts and sites', href: '/status', ic: 'clock' },
 ];
 
