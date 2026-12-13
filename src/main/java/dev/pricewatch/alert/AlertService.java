@@ -1,7 +1,5 @@
 package dev.pricewatch.alert;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.pricewatch.PriceWatchProperties;
 import dev.pricewatch.price.Money;
 import dev.pricewatch.target.Target;
@@ -12,6 +10,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Decides whether a successful price fires an alert, and if so writes the alert to the outbox.
@@ -74,7 +74,7 @@ public class AlertService {
         p.put("threshold", target.threshold().toString());
         try {
             return json.writeValueAsString(p);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
     }
