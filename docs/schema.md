@@ -49,6 +49,7 @@ One row per target: its schedule, and who holds it right now.
 | `outbox.id` | Sent as ntfy's sequence id, so a resend replaces the notification. |
 | `outbox.next_attempt_at` | Retry time, and the dispatcher's lease while sending. |
 | `outbox.failed_at` | Given up after `max-attempts`; needs a person. |
+| `outbox.sent_to` (V11) | Where a sent alert went: `phone`, `computer`, `computer+phone`, or `log` when nothing is set up, so the app never says "Sent" when nobody was told. `NULL` for alerts sent before V11. |
 
 ## `source` (V5)
 
@@ -61,3 +62,32 @@ One row per host, shared by all instances.
 | `next_allowed_at` | Backoff: no claims for this host before then. |
 
 `target.host` (lower-cased) links a target to its source.
+
+## UI additions (V6)
+
+| Change | Notes |
+|---|---|
+| `target.name` | Optional, 1 to 120 characters. The UI shows the host when it's empty. |
+| `target.image_url` (V7) | The product's picture, from the page's `og:image`, Twitter card or JSON-LD. Found at "Find price", or filled in by the first poll that sees one; never overwritten by a poll. The browser loads it straight from the shop, with no referrer. |
+| `target.manual` (V9) | The person enters the prices, for shops that refuse automated requests. Such a target has no `job` row, so nothing can fetch it; its `selector` is unused and `interval_seconds` is how often to remind them. Entered prices are ordinary `OK` polls with no `http_status`, and go through the same alert rule. |
+| `poll_ok_idx` | Partial index on `(target_id, polled_at DESC) WHERE status = 'OK'`. The watchlist shows each target's latest good price; without it, a target that has failed many times in a row makes that lookup walk back through every failure first. |
+
+## `app_setting` (V8)
+
+Choices made in the app, one row per key, so they survive restarts and every instance sees them.
+
+| Key | Value |
+|---|---|
+| `checks_paused` | Checks are paused. |
+| `ntfy_topic` | The topic phone alerts go to. Its name is its only protection, so treat it as a secret. |
+| `ntfy_confirmed` | The topic a test was seen to arrive on. The phone counts as connected only while this equals `ntfy_topic`. |
+| `setup_finished` | The setup guide was finished or skipped. |
+
+## `extension_link` (V10)
+
+One row per browser connected to the extension.
+
+| Column | Notes |
+|---|---|
+| `token_hash` | SHA-256 of that browser's key. The key itself is 256 random bits and only the browser has it. Deleting the row disconnects the browser. |
+| `last_used_at` | When the browser last used it, shown on the Status page. |
