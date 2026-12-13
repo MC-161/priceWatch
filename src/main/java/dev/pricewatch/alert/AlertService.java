@@ -69,6 +69,7 @@ public class AlertService {
     private String payload(Target target, Money price) {
         Map<String, Object> p = new LinkedHashMap<>();
         p.put("targetId", target.id());
+        p.put("name", target.name() != null ? target.name() : target.host());
         p.put("url", target.url());
         p.put("price", price.toString());
         p.put("threshold", target.threshold().toString());

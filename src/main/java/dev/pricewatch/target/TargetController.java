@@ -6,6 +6,7 @@ import dev.pricewatch.poll.UrlGuard;
 import dev.pricewatch.price.Money;
 import dev.pricewatch.price.PriceParser;
 import dev.pricewatch.schedule.JobRepository;
+import dev.pricewatch.target.TargetViews.TargetView;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -13,13 +14,16 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.util.Currency;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -33,26 +37,39 @@ import org.springframework.web.server.ResponseStatusException;
 public class TargetController {
 
     private final TargetService targetService;
-    private final TargetRepository targets;
+    private final TargetViews views;
     private final PollRepository polls;
     private final JobRepository jobs;
     private final UrlGuard guard;
 
-    public TargetController(TargetService targetService, TargetRepository targets, PollRepository polls,
+    public TargetController(TargetService targetService, TargetViews views, PollRepository polls,
             JobRepository jobs, UrlGuard guard) {
         this.targetService = targetService;
-        this.targets = targets;
+        this.views = views;
         this.polls = polls;
         this.jobs = jobs;
         this.guard = guard;
     }
 
     public record CreateTarget(
-            @NotBlank @Pattern(regexp = "https?://.+") String url,
-            @NotBlank String selector,
-            @NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 15, fraction = 4) BigDecimal threshold,
-            @NotBlank @Pattern(regexp = "[A-Z]{3}") String currency,
-            @Min(60) int intervalSeconds) {
+            @Size(max = 120, message = "Keep the name under 120 characters") String name,
+            @NotBlank(message = "Enter the page's address")
+            @Pattern(regexp = "https?://.+", message = "The address must start with http:// or https://") String url,
+            @NotBlank(message = "Choose which price on the page to watch") String selector,
+            @NotNull(message = "Enter the price to alert at")
+            @DecimalMin(value = "0", inclusive = false, message = "The alert price must be more than zero")
+            @Digits(integer = 15, fraction = 4, message = "Use at most 4 decimal places") BigDecimal threshold,
+            @NotBlank @Pattern(regexp = "[A-Z]{3}", message = "Use a three-letter currency code, such as GBP") String currency,
+            @Min(value = 60, message = "Check at most once a minute") int intervalSeconds,
+            @Size(max = 2048) @Pattern(regexp = "https?://.+", message = "The picture's address must start with http:// or https://") String imageUrl) {
+    }
+
+    /** Every field optional: only those present change. */
+    public record UpdateTarget(
+            @Size(max = 120, message = "Keep the name under 120 characters") String name,
+            @DecimalMin(value = "0", inclusive = false, message = "The alert price must be more than zero")
+            @Digits(integer = 15, fraction = 4, message = "Use at most 4 decimal places") BigDecimal threshold,
+            @Min(value = 60, message = "Check at most once a minute") Integer intervalSeconds) {
     }
 
     @PostMapping
@@ -60,18 +77,34 @@ public class TargetController {
         requireValidSelector(req.selector());
         requireAllowedUrl(req.url());
         Money threshold = new Money(req.threshold(), currency(req.currency()));
-        Target t = targetService.create(req.url(), req.selector(), threshold, req.intervalSeconds());
+        Target t = targetService.create(blankToNull(req.name()), req.url(), req.selector(), threshold, req.intervalSeconds(),
+                guard.safePicture(req.imageUrl()));
         return ResponseEntity.created(URI.create("/targets/" + t.id())).body(t);
     }
 
     @GetMapping
-    public List<Target> list() {
-        return targets.findAll();
+    public List<TargetView> list() {
+        return views.all();
     }
 
     @GetMapping("/{id}")
-    public Target get(@PathVariable long id) {
-        return targets.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    public TargetView get(@PathVariable long id) {
+        return views.one(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No target " + id));
+    }
+
+    @PatchMapping("/{id}")
+    public TargetView update(@PathVariable long id, @Valid @RequestBody UpdateTarget req) {
+        get(id);
+        targetService.update(id, req.name(), req.threshold(), req.intervalSeconds());
+        return get(id);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable long id) {
+        if (!targetService.delete(id)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No target " + id);
+        }
+        return ResponseEntity.noContent().build();
     }
 
     /**
@@ -86,11 +119,22 @@ public class TargetController {
         return ResponseEntity.accepted().location(URI.create("/targets/" + id + "/history")).build();
     }
 
+    /**
+     * Newest first, {@code limit} at most. With {@code days}, instead every poll in that window,
+     * oldest first, for the chart.
+     */
     @GetMapping("/{id}/history")
-    public List<PollRecord> history(@PathVariable long id, @RequestParam(defaultValue = "100") int limit) {
+    public List<PollRecord> history(@PathVariable long id, @RequestParam(defaultValue = "100") int limit,
+            @RequestParam(required = false) Integer days) {
         get(id);
         if (limit < 1) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "limit must be at least 1");
+        }
+        if (days != null) {
+            if (days < 1 || days > 365) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "days must be between 1 and 365");
+            }
+            return polls.recent(id, days, 5000);
         }
         return polls.history(id, Math.min(limit, 1000));
     }
@@ -106,7 +150,7 @@ public class TargetController {
         }
     }
 
-    private static void requireValidSelector(String selector) {
+    static void requireValidSelector(String selector) {
         try {
             PriceParser.validate(selector);
         } catch (IllegalArgumentException e) {
@@ -118,7 +162,11 @@ public class TargetController {
         try {
             return Currency.getInstance(code);
         } catch (IllegalArgumentException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown currency: " + code);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown currency: " + code);
         }
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.strip();
     }
 }

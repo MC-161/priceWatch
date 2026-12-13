@@ -27,11 +27,17 @@ public class NtfyNotifier implements Notifier {
         this.topic = topic;
     }
 
+    /** HTTP headers must be plain ASCII; a name like "Café lamp" loses its accents rather than the request failing. */
+    private static String ascii(String s) {
+        String plain = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replaceAll("[^\\x20-\\x7E]", "");
+        return plain.length() > 80 ? plain.substring(0, 77) + "..." : plain;
+    }
+
     @Override
     public void send(Alert a) {
         http.post().uri("/{topic}", topic)
                 .header("X-Sequence-ID", a.id().toString())
-                .header("X-Title", "Price drop: " + a.price())
+                .header("X-Title", ascii(a.name() == null ? "Price drop" : a.name()) + ": " + a.price())
                 .header("X-Click", a.url())
                 .body("Now " + a.price() + ", at or below your " + a.threshold() + " threshold.\n" + a.url())
                 .retrieve()

@@ -93,6 +93,13 @@ class ManualPollIT {
         assertThat(polled.status()).isEqualTo("OK");
         assertThat(polled.price()).isEqualByComparingTo("42.50");
         assertThat(history(id)).hasSize(1);
+
+        // The watchlist carries recent prices for each card's sparkline.
+        var list = rest.exchange("/targets", HttpMethod.GET, null,
+                new ParameterizedTypeReference<List<Map<String, Object>>>() { }).getBody();
+        var mine = list.stream().filter(t -> ((Number) t.get("id")).longValue() == id).findFirst().orElseThrow();
+        assertThat((List<?>) mine.get("recentPrices")).singleElement()
+                .satisfies(p -> assertThat(new BigDecimal(p.toString())).isEqualByComparingTo("42.50"));
     }
 
     @Test

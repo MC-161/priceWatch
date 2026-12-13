@@ -5,6 +5,8 @@ import dev.pricewatch.claim.ClaimedJob;
 import dev.pricewatch.claim.JobClaimer;
 import dev.pricewatch.poll.PollOutcome;
 import dev.pricewatch.poll.PollService;
+import dev.pricewatch.poll.UrlGuard;
+import dev.pricewatch.price.PriceDetector;
 import dev.pricewatch.source.HostLimiter;
 import dev.pricewatch.target.Target;
 import dev.pricewatch.target.TargetRepository;
@@ -38,13 +40,17 @@ public class Scheduler {
     private final TargetRepository targets;
     private final PollService pollService;
     private final HostLimiter hosts;
+    private final PriceDetector detector;
+    private final UrlGuard guard;
     private final int batchSize;
     private final int workers;
     private final Semaphore freeWorkers;
     private final ExecutorService pool;
 
     public Scheduler(JobClaimer claimer, TargetRepository targets, PollService pollService, HostLimiter hosts,
-            PriceWatchProperties props) {
+            PriceDetector detector, UrlGuard guard, PriceWatchProperties props) {
+        this.guard = guard;
+        this.detector = detector;
         this.claimer = claimer;
         this.targets = targets;
         this.pollService = pollService;
@@ -112,6 +118,13 @@ public class Scheduler {
     private void run(ClaimedJob job, Target target) {
         try {
             PollOutcome outcome = pollService.fetchAndParse(target);
+            if (target.imageUrl() == null && outcome.rawResponse() != null) {
+                // Targets added through the API, or before pictures existed, get one from their first good page.
+                String image = pictureIn(outcome, target);
+                if (image != null) {
+                    targets.setImageIfMissing(target.id(), image);
+                }
+            }
             boolean kept = claimer.complete(job, target, outcome);
             log.info("polled target={} outcome={}{}", target.id(), outcome.getClass().getSimpleName(),
                     kept ? "" : " (discarded: lease lost)");
@@ -123,6 +136,16 @@ public class Scheduler {
         } finally {
             hosts.release(target.host());
             freeWorkers.release();
+        }
+    }
+
+    /** The picture is a nicety: failing to find one never costs the price. */
+    private String pictureIn(PollOutcome outcome, Target target) {
+        try {
+            return guard.safePicture(detector.imageOf(outcome.rawResponse(), target.url()));
+        } catch (RuntimeException | StackOverflowError e) {
+            log.warn("couldn't look for a picture for target={}", target.id(), e);
+            return null;
         }
     }
 

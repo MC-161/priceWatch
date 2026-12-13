@@ -69,13 +69,13 @@ public class AlertDispatcher {
                             next_attempt_at = now() + :lease * interval '1 second'
                         FROM batch
                         WHERE o.id = batch.id
-                        RETURNING o.id, o.target_id, o.attempts,
+                        RETURNING o.id, o.target_id, o.attempts, o.payload ->> 'name' AS name,
                                   o.payload ->> 'url' AS url, o.payload ->> 'price' AS price,
                                   o.payload ->> 'threshold' AS threshold""")
                 .param("n", batch)
                 .param("lease", leaseSeconds)
                 .query((rs, row) -> new Alert(rs.getObject("id", UUID.class), rs.getLong("target_id"),
-                        rs.getString("url"), rs.getString("price"), rs.getString("threshold"), rs.getInt("attempts")))
+                        rs.getString("name"), rs.getString("url"), rs.getString("price"), rs.getString("threshold"), rs.getInt("attempts")))
                 .list();
     }
 

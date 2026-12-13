@@ -50,6 +50,21 @@ public class PollRepository {
                 .list();
     }
 
+    /** Polls from the last {@code days} days, oldest first, for the price chart. At most {@code limit}. */
+    public List<PollRecord> recent(long targetId, int days, int limit) {
+        return jdbc.sql("""
+                        SELECT * FROM (
+                            SELECT %s FROM poll
+                            WHERE target_id = :id AND polled_at > now() - :days * interval '1 day'
+                            ORDER BY polled_at DESC, id DESC LIMIT :limit) newest
+                        ORDER BY polled_at, id""".formatted(COLUMNS))
+                .param("id", targetId)
+                .param("days", days)
+                .param("limit", limit)
+                .query(PollRepository::map)
+                .list();
+    }
+
     private static PollRecord map(ResultSet rs, int row) throws SQLException {
         return new PollRecord(
                 rs.getLong("id"),

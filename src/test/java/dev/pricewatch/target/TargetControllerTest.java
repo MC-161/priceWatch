@@ -32,7 +32,7 @@ class TargetControllerTest {
     TargetService targetService;
 
     @MockitoBean
-    TargetRepository targets;
+    TargetViews views;
 
     @MockitoBean
     UrlGuard guard;
@@ -58,12 +58,20 @@ class TargetControllerTest {
 
     @Test
     void validTargetPassesValidation() throws Exception {
-        when(targetService.create(any(), any(), any(), anyInt()))
-                .thenReturn(new Target(1, "https://shop.example/a", "shop.example", ".price",
-                        Money.of("49.99", "GBP"), 900, Instant.EPOCH));
+        when(targetService.create(any(), any(), any(), any(), anyInt(), any()))
+                .thenReturn(new Target(1, "https://shop.example/a", "shop.example", null, ".price",
+                        Money.of("49.99", "GBP"), 900, Instant.EPOCH, null));
 
         create("GBP", "49.99", ".price").andExpect(status().isCreated());
         create("GBP", "49.99", "json-ld:[@type=Product]/offers/price").andExpect(status().isCreated());
+    }
+
+    @Test
+    void validationErrorsNameTheFieldAndSayHowToFixIt() throws Exception {
+        create("GBP", "0", ".price")
+                .andExpect(status().isBadRequest())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.errors.threshold").value("The alert price must be more than zero"));
     }
 
     private ResultActions create(String currency, String threshold, String selector) throws Exception {
