@@ -1,6 +1,7 @@
 package dev.pricewatch.web;
 
 import dev.pricewatch.PriceWatchProperties;
+import dev.pricewatch.extension.ExtensionApiController;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
@@ -41,7 +42,12 @@ import tools.jackson.databind.ObjectMapper;
  *       programs on this computer can't use it.
  * </ol>
  *
- * <p>Pages, styles and the health check stay open: they don't change or reveal anything. Everything
+ * <p>The browser extension is the one exception to the last two. It isn't a web page: the browser
+ * itself sets its {@code Origin} to {@code chrome-extension://…}, which no page can do. Such a request
+ * may reach {@code /extension/api} only, and there it needs the key that browser was given when the
+ * person connected it (see ExtensionApiController).
+ *
+ * Pages, styles and the health check stay open: they don't change or reveal anything. Everything
  * else needs the token, decided on the path Spring itself routes by (decoded, with {@code ;params}
  * removed). An earlier version listed the API paths instead and checked the raw path, so
  * {@code /%74argets} and {@code /desktop;x/summary} reached the API without a token.
@@ -83,6 +89,14 @@ class LocalAccessFilter extends OncePerRequestFilter {
         String host = normalise(req.getServerName());
         if (host == null || !allowedHosts.contains(host)) {
             refuse(res, HttpStatus.FORBIDDEN, "This server only answers to its own address.");
+            return;
+        }
+        if (PATHS.getLookupPathForRequest(req).startsWith(ExtensionApiController.PATH + "/")) {
+            if (!fromExtension(req)) {
+                refuse(res, HttpStatus.FORBIDDEN, "Only the Price Watch browser extension can use this.");
+                return;
+            }
+            chain.doFilter(req, res);
             return;
         }
         if (!SAFE_METHODS.contains(req.getMethod()) && crossSite(req)) {
@@ -157,6 +171,11 @@ class LocalAccessFilter extends OncePerRequestFilter {
     private boolean matches(String candidate) {
         return candidate != null && MessageDigest.isEqual(
                 candidate.getBytes(StandardCharsets.UTF_8), desktop.token().getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static boolean fromExtension(HttpServletRequest req) {
+        String origin = req.getHeader("Origin");
+        return origin != null && origin.startsWith("chrome-extension://");
     }
 
     private boolean crossSite(HttpServletRequest req) {
