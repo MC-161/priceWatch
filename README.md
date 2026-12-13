@@ -38,6 +38,18 @@ Some shops, such as Argos and Currys, refuse automated checks, and Price Watch d
 
 ## Get started
 
+### Mac app
+
+[**Download for Mac**](https://github.com/MC-161/priceWatch/releases/latest) (Apple Silicon)
+
+1. Open the `.dmg` and drag Price Watch to Applications.
+2. Open it. macOS blocks it the first time, because it isn't notarised by Apple.
+3. Go to **System Settings > Privacy & Security** and click **Open Anyway**.
+
+A short setup guide then helps you connect your phone and browser, and add your first product.
+
+### From source
+
 You need **Java 21+** and **Docker**.
 
 ```bash
@@ -45,7 +57,7 @@ docker compose up -d postgres
 ./mvnw spring-boot:run
 ```
 
-Open [localhost:8080](http://localhost:8080). A short setup guide helps you connect your phone and browser, then add your first product.
+Then open [localhost:8080](http://localhost:8080).
 
 <details>
 <summary><b>Build the Mac app</b></summary>
@@ -57,7 +69,7 @@ Needs Apple Silicon, JDK 25, Node and Rust. Docker isn't needed, because the app
 cd desktop && npm install && npm run build
 ```
 
-The app and a `.dmg` are written to `desktop/src-tauri/target/release/bundle/`. It isn't notarised by Apple, so on another Mac, right-click it and choose Open the first time.
+The app and a `.dmg` are written to `desktop/src-tauri/target/release/bundle/`.
 
 </details>
 

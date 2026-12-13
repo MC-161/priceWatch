@@ -276,7 +276,7 @@ cd desktop && npm install && npm run build
 
 That builds the jar, a trimmed Java runtime with `jlink` (from Java 25, supported until 2030, about 55MB, and checks the backend really starts on it), and `Price Watch.app` plus a `.dmg` of about 120MB in `desktop/src-tauri/target/release/bundle/`. `npm run dev` runs it against the jar from `./mvnw package` instead.
 
-The app's signature is ad-hoc: macOS can tell if the app has been altered, but it isn't notarised by Apple, so on another Mac the first open needs right-click, then Open.
+The app's signature is ad-hoc: macOS can tell if the app has been altered, but it isn't notarised by Apple, so macOS blocks the first open on another Mac until you allow it in System Settings > Privacy & Security > Open Anyway.
 
 ## Browser extension
 
