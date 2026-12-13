@@ -21,6 +21,7 @@
         <java.version>21</java.version>
         <jsoup.version>1.24.1</jsoup.version>
         <crawler-commons.version>1.6</crawler-commons.version>
+        <qrcodegen.version>1.8.0</qrcodegen.version>
         <embedded-postgres.version>2.2.3</embedded-postgres.version>
         <postgres-binaries.version>16.16.0</postgres-binaries.version>
     </properties>
@@ -91,6 +92,12 @@
                     <artifactId>*</artifactId>
                 </exclusion>
             </exclusions>
+        </dependency>
+        <!-- Draws the QR code that subscribes an Android phone to alerts. No dependencies of its own. -->
+        <dependency>
+            <groupId>io.nayuki</groupId>
+            <artifactId>qrcodegen</artifactId>
+            <version>${qrcodegen.version}</version>
         </dependency>
         <!-- robots.txt parsing (M4). Parsing only: fetching and caching are ours. -->
         <dependency>

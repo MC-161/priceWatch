@@ -11,7 +11,7 @@ function html(st) {
   const paused = st.paused
     ? '<div class="problem warn"><p><strong>Checks are paused.</strong> No prices are being checked, so no alerts will come.</p><button class="btn" type="button" data-resume>Resume checks</button></div>' : '';
   const unsent = st.alertsGoTo === 'log'
-    ? '<div class="problem warn"><p><strong>Alerts aren’t set up.</strong> Nobody is told when a price is reached: it’s only written to the log. Set <code>NTFY_TOPIC</code> and restart to get alerts on your phone.</p></div>' : '';
+    ? '<div class="problem warn"><p><strong>Alerts aren’t set up.</strong> Nobody is told when a price is reached: it’s only written to the log.</p><a class="btn" href="/status#phone">Set up phone alerts</a></div>' : '';
   return paused + unsent;
 }
 
@@ -34,4 +34,5 @@ bar.addEventListener('click', e => {
   }).catch(err => toast(err.message));
 });
 
+document.addEventListener('alerts-changed', load);
 refreshEvery(15, load);

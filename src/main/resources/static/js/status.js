@@ -1,6 +1,8 @@
 import { api, ago, esc, icon, statusBadge, refreshEvery } from './common.js';
 import { mountBrowser } from './browser.js';
+import { mountPhone } from './phone.js';
 
+mountPhone(document.getElementById('phone-state'));
 mountBrowser(document.getElementById('browser-state'));
 
 const content = document.getElementById('content');

@@ -20,9 +20,14 @@
       <div class="page-head">
         <div class="title">
           <h1>Status</h1>
-          <p class="lede">What the scheduler, the sites and the alert outbox are doing right now. Refreshes every 10 seconds.</p>
+          <p class="lede">How alerts reach you, and what the scheduler, the sites and the alert outbox are doing right now.</p>
         </div>
       </div>
+      <section id="phone" aria-labelledby="phone-title">
+        <h2 id="phone-title">Phone alerts</h2>
+        <p class="lede">A notification on your phone when a price reaches your number, wherever you are. This computer has to be on and running Price Watch to spot it.</p>
+        <div id="phone-state" aria-live="polite"></div>
+      </section>
       <div id="content" aria-busy="true"><span class="skeleton sk" style="height:120px"></span></div>
       <section id="browser" aria-labelledby="browser-title">
         <h2 id="browser-title">Browser extension</h2>

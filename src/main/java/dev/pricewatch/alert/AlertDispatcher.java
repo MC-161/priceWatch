@@ -41,14 +41,15 @@ public class AlertDispatcher {
     public int dispatch() {
         int sent = 0;
         for (Alert a : claim()) {
+            Notifier to = notifier.now();
             try {
-                notifier.send(a);
+                to.send(a);
             } catch (RuntimeException e) {
                 failed(a, e);
                 continue;
             }
             jdbc.sql("UPDATE outbox SET sent_at = now(), sent_to = :place, last_error = NULL WHERE id = :id AND sent_at IS NULL")
-                    .param("place", notifier.place()).param("id", a.id()).update();
+                    .param("place", to.place()).param("id", a.id()).update();
             sent++;
         }
         return sent;

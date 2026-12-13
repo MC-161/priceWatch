@@ -7,30 +7,45 @@ import java.util.List;
 import java.util.stream.Collectors;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.web.client.RestClient;
 
 /**
- * Where alerts go: ntfy if a topic is set, the desktop app when running inside it, both when both,
+ * Where alerts go: ntfy if phone alerts are on (see PhoneAlerts), the desktop app when running inside it, both when both,
  * and the log when neither.
  */
 @Configuration(proxyBeanMethods = false)
 class NotifierConfig {
 
     @Bean
-    Notifier notifier(RestClient.Builder builder, PriceWatchProperties props, DesktopInbox desktop) {
-        var ntfy = props.alert().ntfy();
-        List<Notifier> targets = new ArrayList<>();
-        if (ntfy.topic() != null && !ntfy.topic().isBlank()) {
-            targets.add(new NtfyNotifier(builder, ntfy.baseUrl(), ntfy.topic()));
+    Notifier notifier(PhoneAlerts phone, PriceWatchProperties props, DesktopInbox desktop) {
+        Notifier computer = props.desktop().tokenRequired() ? new OnThisComputer(desktop) : null;
+        return new Current(phone, computer);
+    }
+
+    /** Worked out for each alert, because phone alerts can be turned on or off while the app runs. */
+    record Current(PhoneAlerts phone, Notifier computer) implements Notifier {
+        @Override
+        public Notifier now() {
+            List<Notifier> targets = new ArrayList<>();
+            phone.notifier().ifPresent(targets::add);
+            if (computer != null) {
+                targets.add(computer);
+            }
+            return switch (targets.size()) {
+                case 0 -> new LogNotifier();
+                case 1 -> targets.getFirst();
+                default -> new AllNotifiers(targets);
+            };
         }
-        if (props.desktop().tokenRequired()) {
-            targets.add(new OnThisComputer(desktop));
+
+        @Override
+        public void send(Alert alert) {
+            now().send(alert);
         }
-        return switch (targets.size()) {
-            case 0 -> new LogNotifier();
-            case 1 -> targets.getFirst();
-            default -> new AllNotifiers(targets);
-        };
+
+        @Override
+        public String place() {
+            return now().place();
+        }
     }
 
     record OnThisComputer(DesktopInbox inbox) implements Notifier {
