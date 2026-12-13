@@ -16,7 +16,7 @@
 Price Watch checks the products you want and sends **one** alert when the price drops to your number. It runs on your own computer, as a Mac app or a local web app.
 
 <p align="center">
-  <img src="docs/assets/demo.gif" alt="Demo: paste a product link, pick the price, set your number, and three weeks later the price drops and one alert is sent" width="100%">
+  <img src="docs/assets/demo.webp" alt="Demo: paste a product link, pick the price, set your number, and three weeks later the price drops and one alert is sent" width="100%">
   <br><sub>The real app, shown with an example shop and prices.</sub>
 </p>
 
