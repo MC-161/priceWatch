@@ -39,6 +39,10 @@ public class RobotsPolicy {
         record Disallowed() implements Verdict {
         }
 
+        /** The site's address isn't allowed at all (see UrlGuard). */
+        record Blocked(String reason) implements Verdict {
+        }
+
         /** robots.txt itself couldn't be fetched. Not cached: it's tried again next poll. */
         record Unreachable(String reason) implements Verdict {
         }
@@ -74,8 +78,10 @@ public class RobotsPolicy {
                     PageFetcher.Page page;
                     try {
                         page = fetcher.get(robotsUrl);
+                    } catch (PageFetcher.BlockedException e) {
+                        return new Verdict.Blocked(e.getMessage());
                     } catch (IOException e) {
-                        return new Verdict.Unreachable("robots.txt unreachable: " + e.getMessage());
+                        return new Verdict.Unreachable("couldn't read robots.txt: " + PageFetcher.describe(e));
                     }
                     if (page.status() >= 500) {
                         return new Verdict.Unreachable("robots.txt returned HTTP " + page.status());

@@ -19,19 +19,38 @@ public class NtfyNotifier implements Notifier {
     private final RestClient http;
     private final String topic;
 
-    public NtfyNotifier(RestClient.Builder builder, String baseUrl, String topic) {
+    NtfyNotifier(RestClient http, String topic) {
+        this.http = http;
+        this.topic = topic;
+    }
+
+    static RestClient client(RestClient.Builder builder, String baseUrl) {
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(java.time.Duration.ofSeconds(5));
         factory.setReadTimeout(java.time.Duration.ofSeconds(10));
-        this.http = builder.requestFactory(factory).baseUrl(baseUrl).build();
-        this.topic = topic;
+        return builder.requestFactory(factory).baseUrl(baseUrl).build();
+    }
+
+    /** Carries nothing about what's being watched. */
+    void sendTest() {
+        http.post().uri("/{topic}", topic)
+                .header("X-Title", "Price Watch is connected")
+                .body("This is a test. Price alerts will arrive here.")
+                .retrieve()
+                .toBodilessEntity();
+    }
+
+    /** HTTP headers must be plain ASCII; a name like "Café lamp" loses its accents rather than the request failing. */
+    private static String ascii(String s) {
+        String plain = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replaceAll("[^\\x20-\\x7E]", "");
+        return plain.length() > 80 ? plain.substring(0, 77) + "..." : plain;
     }
 
     @Override
     public void send(Alert a) {
         http.post().uri("/{topic}", topic)
                 .header("X-Sequence-ID", a.id().toString())
-                .header("X-Title", "Price drop: " + a.price())
+                .header("X-Title", ascii(a.name() == null ? "Price drop" : a.name()) + ": " + a.price())
                 .header("X-Click", a.url())
                 .body("Now " + a.price() + ", at or below your " + a.threshold() + " threshold.\n" + a.url())
                 .retrieve()

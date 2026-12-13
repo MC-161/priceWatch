@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Status – Price Watch</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="app">
+    <header class="top">
+      <div class="top-inner">
+        <a class="brand" href="/" aria-label="Price Watch, home"><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/></svg></span><span class="brand-name">price<span>watch</span></span></a>
+        <nav class="nav" aria-label="Main"><a href="/">Watchlist</a><a href="/add">Add</a><a href="/status" aria-current="page">Status</a></nav>
+      </div>
+    </header>
+    <main id="main" tabindex="-1">
+      <div class="page-head">
+        <div class="title">
+          <h1>Status</h1>
+          <p class="lede">How alerts reach you, and what the scheduler, the sites and the alert outbox are doing right now.</p>
+          <p class="lede"><a href="/setup">Open the setup guide</a></p>
+        </div>
+      </div>
+      <section id="phone" aria-labelledby="phone-title">
+        <h2 id="phone-title">Phone alerts</h2>
+        <p class="lede">A notification on your phone when a price reaches your number, wherever you are. This computer has to be on and running Price Watch to spot it.</p>
+        <div id="phone-state" aria-live="polite"></div>
+      </section>
+      <div id="content" aria-busy="true"><span class="skeleton sk" style="height:120px"></span></div>
+      <section id="browser" aria-labelledby="browser-title">
+        <h2 id="browser-title">Browser extension</h2>
+        <p class="lede">For shops that block automatic checks, such as Argos and Currys. You open the product page yourself, and the extension saves the price it shows.</p>
+        <div id="browser-state" aria-live="polite"></div>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="/js/status.js"></script>
+  <script type="module" src="/js/palette.js"></script>
+  <script type="module" src="/js/banner.js"></script>
+</body>
+</html>

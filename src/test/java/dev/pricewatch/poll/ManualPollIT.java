@@ -15,7 +15,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpMethod;
@@ -29,6 +30,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * <p>Since M2 a manual poll doesn't poll in the request. It makes the job due and returns 202;
  * the scheduler claims it like any other job, so it can't run alongside a scheduled poll.
  */
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "pricewatch.scheduler.enabled=false") // these tests count polls exactly
 @Import(PostgresTestConfig.class)
@@ -39,7 +41,8 @@ class ManualPollIT {
             .respond("/blocked", 429, "slow down")
             .respond("/no-comma", 200, "<span class='price'>£1299.99</span>")
             .respond("/free", 200, "<span class='price'>£0.00</span>")
-            .respond("/too-precise", 200, "<span class='price'>1.23456</span>");
+            .respond("/too-precise", 200, "<span class='price'>1.23456</span>")
+            .respond("/scripted", 200, PageRendererTest.SCRIPTED);
 
     @Autowired
     TestRestTemplate rest;
@@ -49,6 +52,9 @@ class ManualPollIT {
 
     @Autowired
     JdbcClient jdbc;
+
+    @Autowired
+    PageRenderer renderer;
 
     @AfterAll
     static void stop() {
@@ -64,6 +70,18 @@ class ManualPollIT {
     }
 
     @Test
+    void aPriceDrawnByJavaScriptIsPolledFromTheRenderedPage() {
+        org.junit.jupiter.api.Assumptions.assumeTrue(renderer.available(), "no Chrome-family browser on this machine");
+        long id = createTarget(site.url("/scripted"), ".price");
+
+        rest.postForEntity("/targets/{id}/poll", null, Void.class, id);
+
+        PollRecord polled = pollAndRead(id);
+        assertThat(polled.status()).isEqualTo("OK");
+        assertThat(polled.price()).isEqualByComparingTo("42.50");
+    }
+
+    @Test
     void pollRequestIsAcceptedAndThePriceAppearsInHistory() {
         long id = createTarget(site.url("/item"), ".price");
 
@@ -75,6 +93,13 @@ class ManualPollIT {
         assertThat(polled.status()).isEqualTo("OK");
         assertThat(polled.price()).isEqualByComparingTo("42.50");
         assertThat(history(id)).hasSize(1);
+
+        // The watchlist carries recent prices for each card's sparkline.
+        var list = rest.exchange("/targets", HttpMethod.GET, null,
+                new ParameterizedTypeReference<List<Map<String, Object>>>() { }).getBody();
+        var mine = list.stream().filter(t -> ((Number) t.get("id")).longValue() == id).findFirst().orElseThrow();
+        assertThat((List<?>) mine.get("recentPrices")).singleElement()
+                .satisfies(p -> assertThat(new BigDecimal(p.toString())).isEqualByComparingTo("42.50"));
     }
 
     @Test

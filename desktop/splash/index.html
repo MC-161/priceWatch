@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Price Watch</title>
+  <style>
+    :root { --frame: #f3f2ef; --ink: #151515; --soft: #66645f; --panel: #f9f8f6; --bad: #b3261e; color-scheme: light; }
+    @media (prefers-color-scheme: dark) {
+      :root { --frame: #151517; --ink: #f1efec; --soft: #aaa7a1; --panel: #1c1c1f; --bad: #ff8a80; color-scheme: dark; }
+    }
+    html, body { height: 100%; margin: 0; }
+    body {
+      background: var(--frame); color: var(--ink); display: grid; place-items: center;
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-user-select: none; user-select: none;
+    }
+    main { text-align: center; max-width: 420px; padding: 24px; }
+    .mark { width: 64px; height: 64px; border-radius: 50%; background: var(--panel); display: grid; place-items: center; margin: 0 auto 20px; }
+    .mark svg { width: 30px; height: 30px; }
+    h1 { font-size: 22px; font-weight: 500; letter-spacing: -0.02em; margin: 0 0 6px; }
+    p { color: var(--soft); margin: 0; }
+    .bar { height: 4px; width: 160px; margin: 24px auto 0; border-radius: 2px; background: var(--panel); overflow: hidden; position: relative; }
+    .bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; border-radius: 2px;
+      background: linear-gradient(90deg, #f2a4cb, #a768e6); animation: go 1.2s ease-in-out infinite; }
+    @keyframes go { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+    @media (prefers-reduced-motion: reduce) { .bar::after { animation: none; width: 100%; opacity: .5; } }
+    .error { display: none; }
+    body.failed .loading { display: none; }
+    body.failed .error { display: block; }
+    .error h1 { color: var(--bad); }
+    .error code { font: 13px ui-monospace, Menlo, monospace; color: var(--soft); word-break: break-all; display: block; margin-top: 12px; }
+    .buttons { display: flex; gap: 8px; justify-content: center; margin-top: 20px; }
+    button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; font: inherit; font-weight: 500; cursor: pointer; background: var(--panel); color: var(--ink); }
+    button.primary { background: var(--ink); color: var(--frame); }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/></svg></div>
+    <div class="loading" role="status">
+      <h1>Starting Price Watch</h1>
+      <p id="detail">Opening your watchlist</p>
+      <div class="bar" aria-hidden="true"></div>
+    </div>
+    <div class="error" role="alert">
+      <h1>Price Watch couldn't start</h1>
+      <p id="reason"></p>
+      <code id="log"></code>
+      <div class="buttons">
+        <button type="button" onclick="window.__TAURI__.core.invoke('open_log_folder')">Show log</button>
+        <button type="button" class="primary" onclick="retry()">Try again</button>
+      </div>
+    </div>
+  </main>
+  <script>
+    // Called by the shell (see backend.rs) while it starts the backend.
+    window.pwStatus = text => { document.getElementById('detail').textContent = text; };
+    window.pwFailed = (reason, log) => {
+      document.getElementById('reason').textContent = reason;
+      document.getElementById('log').textContent = log;
+      document.body.classList.add('failed');
+    };
+    function retry() {
+      document.body.classList.remove('failed');
+      window.__TAURI__.core.invoke('retry_start');
+    }
+  </script>
+</body>
+</html>

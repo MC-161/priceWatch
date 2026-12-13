@@ -127,6 +127,73 @@ class AlertIT {
         assertThat(outboxRows(t)).as("still fired: no new alert").isEqualTo(1);
     }
 
+    /** Found in review: the check decided with the copy of the target it read before the fetch. */
+    @Test
+    void aThresholdChangedDuringACheckIsTheOneThatCounts() {
+        Target t = target();
+        makeDue(t);
+        ClaimedJob inFlight = claimer.claim(10).getFirst();
+        targetService.update(t.id(), null, new java.math.BigDecimal("50"), 3600);
+
+        claimer.complete(inFlight, success("70.00"));
+
+        assertThat(outboxRows(t)).as("70 is above the new 50").isZero();
+        assertThat(jdbc.sql("SELECT next_due_at < now() + interval '61 minutes' FROM job WHERE target_id = :id")
+                .param("id", t.id()).query(Boolean.class).single()).as("the new interval").isTrue();
+        poll(t, "49.00");
+        assertThat(outboxRows(t)).as("the real drop still alerts").isEqualTo(1);
+        assertThat(jdbc.sql("SELECT payload ->> 'threshold' FROM outbox WHERE target_id = :id").param("id", t.id())
+                .query(String.class).single()).isEqualTo("50 GBP");
+    }
+
+    @Test
+    void editsAndDeletesDuringChecksNeverDeadlock() throws Exception {
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            for (int i = 0; i < 60; i++) {
+                Target t = target();
+                makeDue(t);
+                ClaimedJob job = claimer.claim(10).getFirst();
+                CyclicBarrier start = new CyclicBarrier(2);
+                boolean delete = i % 3 == 0;
+                Future<?> edit = pool.submit(() -> {
+                    start.await();
+                    if (delete) {
+                        targetService.delete(t.id());
+                    } else {
+                        targetService.update(t.id(), "x", new java.math.BigDecimal("60"), 600);
+                    }
+                    return null;
+                });
+                Future<?> check = pool.submit(() -> {
+                    start.await();
+                    claimer.complete(job, success("79.00"));
+                    return null;
+                });
+                edit.get();
+                check.get();
+                targetService.delete(t.id());
+            }
+        }
+    }
+
+    @Test
+    void aBigChangeIsCheckedAgainBeforeAnyoneIsTold() {
+        Target t = target();
+        poll(t, "99.99");
+        poll(t, "15.00");
+        assertThat(outboxRows(t)).as("one sighting isn't enough").isZero();
+        assertThat(jdbc.sql("SELECT next_due_at < now() + interval '6 minutes' FROM job WHERE target_id = :id")
+                .param("id", t.id()).query(Boolean.class).single()).as("looks again soon").isTrue();
+
+        poll(t, "99.99"); // it was a misread
+        poll(t, "99.99");
+        assertThat(outboxRows(t)).isZero();
+
+        poll(t, "30.00");
+        poll(t, "30.00"); // a real sale
+        assertThat(outboxRows(t)).isEqualTo(1);
+    }
+
     @Test
     void aZombiesResultCannotAlert() {
         Target t = target();
@@ -136,11 +203,11 @@ class AlertIT {
                 .param("id", t.id()).update();
         ClaimedJob current = claimer.claim(10).getFirst();
 
-        assertThat(claimer.complete(zombie, t, success("10.00"))).isFalse();
+        assertThat(claimer.complete(zombie, success("10.00"))).isFalse();
         assertThat(outboxRows(t)).isZero();
         assertThat(state(t)).as("the zombie can't move the state either").isEqualTo("ARMED");
 
-        assertThat(claimer.complete(current, t, success("85.00"))).isTrue();
+        assertThat(claimer.complete(current, success("85.00"))).isTrue();
     }
 
     @Test
@@ -159,7 +226,7 @@ class AlertIT {
             makeDue(t);
             ClaimedJob job = claimer.claim(10).getFirst();
 
-            assertThatThrownBy(() -> claimer.complete(job, t, success("79.00"))).hasMessageContaining("database went away");
+            assertThatThrownBy(() -> claimer.complete(job, success("79.00"))).hasMessageContaining("database went away");
 
             assertThat(pollRows(t)).isZero();
             assertThat(outboxRows(t)).isZero();
@@ -185,6 +252,8 @@ class AlertIT {
         assertThat(phone.attempts).hasSize(1);
         assertThat(phone.received.getFirst().price()).isEqualTo("79 GBP");
         assertThat(sentAt(t)).isNotNull();
+        assertThat(jdbc.sql("SELECT sent_to FROM outbox WHERE target_id = :id").param("id", t.id()).query(String.class).single())
+                .isEqualTo("phone");
     }
 
     @Test
@@ -282,7 +351,7 @@ class AlertIT {
         makeDue(t);
         List<ClaimedJob> claimed = claimer.claim(10);
         assertThat(claimed).extracting(ClaimedJob::targetId).containsExactly(t.id());
-        assertThat(claimer.complete(claimed.getFirst(), t, outcome)).isTrue();
+        assertThat(claimer.complete(claimed.getFirst(), outcome)).isTrue();
     }
 
     private static PollOutcome success(String price) {

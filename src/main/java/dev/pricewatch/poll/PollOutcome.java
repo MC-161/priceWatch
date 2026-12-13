@@ -28,6 +28,14 @@ public sealed interface PollOutcome {
     record FetchFailure(String reason, Integer httpStatus, String rawResponse, Duration retryAfter,
                         boolean sourceFault) implements PollOutcome {
 
+        /**
+         * The connection or the server failed, which often passes in a minute, so it's worth another
+         * try soon. Not a 429 or a robot check: those are the site asking for fewer visits.
+         */
+        public boolean maybeBrief() {
+            return sourceFault && (httpStatus == null || httpStatus >= 500);
+        }
+
         /** No response at all: connection refused, timeout, deadline. */
         public static FetchFailure network(String reason) {
             return new FetchFailure(reason, null, null, null, true);

@@ -41,14 +41,15 @@ public class AlertDispatcher {
     public int dispatch() {
         int sent = 0;
         for (Alert a : claim()) {
+            Notifier to = notifier.now();
             try {
-                notifier.send(a);
+                to.send(a);
             } catch (RuntimeException e) {
                 failed(a, e);
                 continue;
             }
-            jdbc.sql("UPDATE outbox SET sent_at = now(), last_error = NULL WHERE id = :id AND sent_at IS NULL")
-                    .param("id", a.id()).update();
+            jdbc.sql("UPDATE outbox SET sent_at = now(), sent_to = :place, last_error = NULL WHERE id = :id AND sent_at IS NULL")
+                    .param("place", to.place()).param("id", a.id()).update();
             sent++;
         }
         return sent;
@@ -69,13 +70,13 @@ public class AlertDispatcher {
                             next_attempt_at = now() + :lease * interval '1 second'
                         FROM batch
                         WHERE o.id = batch.id
-                        RETURNING o.id, o.target_id, o.attempts,
+                        RETURNING o.id, o.target_id, o.attempts, o.payload ->> 'name' AS name,
                                   o.payload ->> 'url' AS url, o.payload ->> 'price' AS price,
                                   o.payload ->> 'threshold' AS threshold""")
                 .param("n", batch)
                 .param("lease", leaseSeconds)
                 .query((rs, row) -> new Alert(rs.getObject("id", UUID.class), rs.getLong("target_id"),
-                        rs.getString("url"), rs.getString("price"), rs.getString("threshold"), rs.getInt("attempts")))
+                        rs.getString("name"), rs.getString("url"), rs.getString("price"), rs.getString("threshold"), rs.getInt("attempts")))
                 .list();
     }
 

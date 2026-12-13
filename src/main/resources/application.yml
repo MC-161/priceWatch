@@ -7,6 +7,11 @@ spring:
     password: ${DB_PASSWORD:pricewatch}
   flyway:
     enabled: true
+  jackson:
+    deserialization:
+      # A missing number reaches our own checks, which say what's wrong with it, instead of
+      # failing as unreadable JSON.
+      fail-on-null-for-primitives: false
   task:
     scheduling:
       pool:
@@ -16,6 +21,9 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  # Only this machine can reach the UI and API. There's no login, and the API makes the server
+  # fetch URLs it's given, so exposing it more widely needs authentication first.
+  address: ${SERVER_ADDRESS:127.0.0.1}
 
 pricewatch:
   # Set from INSTANCE_ID, or a UUID generated once at startup by InstanceIdEnvironmentPostProcessor.
@@ -30,6 +38,16 @@ pricewatch:
     # and the connection closed, however the site is behaving.
     deadline: 30s
     max-body: 2MB
+    # The SSRF guard refuses private and internal addresses. Tests turn this on for their local stub sites.
+    allow-private-addresses: false
+  render:
+    # Pages whose price is drawn by JavaScript are shown in the computer's own Chrome or Edge, in
+    # the background, and read from there. Only when reading the page as sent finds no price.
+    enabled: ${PRICEWATCH_RENDER:true}
+    # Empty: look for Chrome, Edge, Chromium or Brave in the usual places.
+    browser: ${PRICEWATCH_BROWSER:}
+    timeout: 20s
+    max-concurrent: 2
   scheduler:
     enabled: true
     # How often to check the job table. Not the poll interval: that's per target, in the table.
@@ -37,8 +55,9 @@ pricewatch:
     tick: PT1S
     batch-size: 10
     workers: 8
-    # Must outlast the worst-case poll: robots.txt plus the page, each up to http.deadline, plus 10s
-    # (70s here). The Scheduler refuses to start otherwise.
+    # Must outlast the worst-case poll: robots.txt plus the page, each up to http.deadline, then a
+    # render (waiting for a slot plus running, each up to render.timeout), plus 10s: 110s here.
+    # The Scheduler refuses to start otherwise.
     lease: 2m
   source:
     max-concurrent-per-host: 2
@@ -59,6 +78,14 @@ pricewatch:
       base-url: ${NTFY_BASE_URL:https://ntfy.sh}
       # Empty: alerts are logged instead of sent. Anyone who knows a topic name can read it, so use a random one.
       topic: ${NTFY_TOPIC:}
+  web:
+    # Host names this server answers to besides localhost, 127.0.0.1 and [::1].
+    allowed-hosts: []
+  desktop:
+    # Set by the desktop app at launch. Empty: no token needed (plain local web mode).
+    token: ${PRICEWATCH_DESKTOP_TOKEN:}
+    data-dir: ${PRICEWATCH_DATA_DIR:}
+    ready-proof: ${PRICEWATCH_READY_PROOF:}
 
 management:
   endpoints:

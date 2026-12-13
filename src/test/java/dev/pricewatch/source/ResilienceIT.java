@@ -39,6 +39,12 @@ class ResilienceIT {
             .respond("/item", 200, PRICE)
             .respond("/limited", 429, "slow down", Map.of("Retry-After", "120"))
             .respond("/huge", 200, "<span class='price'>£1.00</span>" + "x".repeat(10_000))
+            .respond("/bad-redirect", 302, "", Map.of("Location", "https://["))
+            .respond("/spaced-redirect", 302, "", Map.of("Location", "/new item"))
+            .respond("/new item", 200, PRICE)
+            .respond("/wait-forever", 429, "", Map.of("Retry-After", "9223372036854775807"))
+            .respond("/nul", 200, "\0<span class='price'>£42.50</span>\0")
+            .respond("/broken", 503, "back soon")
             .drip("/drip", 40, 250) // 10s in all, but never silent for long enough to hit the read timeout
             .drip("/slow", 6, 250) // 1.5s: slow, but inside the 2s deadline
             .stall("/silent", 8_000); // silent for 8s: under the 10s read timeout, over the 2s deadline
@@ -136,6 +142,53 @@ class ResilienceIT {
 
         jdbc.sql("UPDATE source SET open_until = now() - interval '1 second' WHERE host = 'probe.invalid'").update();
         assertThat(claimer.claim(10)).as("a new probe").extracting(j -> j.targetId()).containsExactly(a.id());
+    }
+
+    /** Found in review: each of these threw, saved nothing, and ran again every time the lease expired. */
+    @Test
+    void everyCheckLeavesARecord() throws Exception {
+        assertThat(checkOnce("/bad-redirect")).containsEntry("status", "FETCH_ERROR")
+                .containsEntry("error", "the site redirected to an address that isn't valid");
+        assertThat(checkOnce("/spaced-redirect")).containsEntry("status", "OK");
+        assertThat(checkOnce("/nul")).containsEntry("status", "OK");
+        assertThat(checkOnce("/wait-forever")).containsEntry("http_status", 429);
+        assertThat(jdbc.sql("SELECT next_allowed_at < now() + interval '25 hours' FROM source WHERE host = '127.0.0.1'")
+                .query(Boolean.class).single()).as("a site can't put us off for ever").isTrue();
+    }
+
+    /** Found in review: one brief drop cost a product with a daily check the whole day. */
+    @Test
+    void aBriefFailureIsRetriedSoonThenLessOften() throws Exception {
+        Target t = targetService.create(site.url("/broken"), ".price", Money.of("10", "GBP"), 86_400);
+        for (int minutes : new int[] {1, 5, 15, 60, 60}) {
+            isolate(); // let the host's own backoff pass
+            jdbc.sql("UPDATE job SET next_due_at = now() WHERE target_id = :id").param("id", t.id()).update();
+            scheduler.tick();
+            assertThat(scheduler.awaitIdle(Duration.ofSeconds(20))).isTrue();
+            assertThat(minutesUntilDue(t)).as("retry in").isBetween(minutes - 0.5, minutes + 0.1);
+        }
+        targetService.delete(t.id());
+
+        checkOnce("/limited");
+        assertThat(lastWait).as("a site asking for fewer requests isn't asked again sooner").isGreaterThan(1400);
+    }
+
+    private double lastWait;
+
+    private java.util.Map<String, Object> checkOnce(String path) throws Exception {
+        isolate();
+        Target t = targetService.create(site.url(path), ".price", Money.of("10", "GBP"), 86_400);
+        scheduler.tick();
+        assertThat(scheduler.awaitIdle(Duration.ofSeconds(20))).isTrue();
+        var row = jdbc.sql("SELECT status, error, http_status FROM poll WHERE target_id = :id").param("id", t.id()).query().singleRow();
+        lastWait = minutesUntilDue(t);
+        targetService.delete(t.id());
+        return row;
+    }
+
+    private double minutesUntilDue(Target t) {
+        return jdbc.sql("SELECT extract(epoch FROM next_due_at - now()) / 60 FROM job WHERE target_id = :id")
+                .param("id", t.id()).query(Double.class).single();
     }
 
     @Test

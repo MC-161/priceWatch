@@ -1,1 +1,1 @@
-org.springframework.boot.env.EnvironmentPostProcessor=dev.pricewatch.InstanceIdEnvironmentPostProcessor
+org.springframework.boot.EnvironmentPostProcessor=dev.pricewatch.InstanceIdEnvironmentPostProcessor

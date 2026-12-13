@@ -27,6 +27,20 @@ class PriceParserTest {
     }
 
     @Test
+    void readsThePageProductDataWithAJsonLdSelector() {
+        String html = "<script type='application/ld+json'>{\"@type\":\"Product\",\"offers\":{\"price\":\"77.49\"}}</script><div id=app></div>";
+        assertThat(parser.parse(html, "json-ld:[@type=Product]/offers/price", GBP)).contains(Money.of("77.49", "GBP"));
+        assertThat(parser.parse(html, "json-ld:[@type=Offer]/price", GBP)).isEmpty();
+    }
+
+    @Test
+    void zeroOrTextInProductDataIsRefusedLikeAnyOtherBadPrice() {
+        String html = "<script type='application/ld+json'>[{\"name\":\"a\",\"price\":0},{\"name\":\"b\",\"price\":\"call us\"}]</script>";
+        assertThat(parser.parse(html, "json-ld:[name=a]/price", GBP)).isEmpty();
+        assertThat(parser.parse(html, "json-ld:[name=b]/price", GBP)).isEmpty();
+    }
+
+    @Test
     void brokenSelectorIsEmptyNotZero() {
         String html = "<span class='price'>£49.99</span>";
         assertThat(parser.parse(html, ".does-not-exist", GBP)).isEmpty();
@@ -49,7 +63,6 @@ class PriceParserTest {
             "£1,299     | 1299",
             "49.99      | 49.99",
             "£5         | 5",
-            "$ 49.00    | 49",
             "49.99 GBP  | 49.99",
             "Now £49.99.| 49.99",
             "£49.99 was £60 | 49.99",
@@ -74,6 +87,52 @@ class PriceParserTest {
     })
     void refusesAnythingItCantReadWithCertainty(String text) {
         assertThat(parse(text)).isEmpty();
+    }
+
+    /** Found in review: the first digits used to win, so "-15% £84.99" was £15 and sent a false alert. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "-15% £84.99              | 84.99",
+            "Save £20 Now £79         | 79",
+            "Save 20% - now £79.00    | 79",
+            "Was £120.00 Now £84.99   | 84.99",
+            "£84.99 (save 15%)        | 84.99",
+            "£84.99 inc 20% VAT       | 84.99",
+            "£78.49£78 49             | 78.49",
+            "4 in stock £84.99        | 84.99",
+            "84.99 GBP RRP 99.99 GBP  | 84.99",
+            "£24.99 £2.50 per 100ml   | 24.99",
+    })
+    void badgesAndOtherAmountsAreNotThePrice(String text, String expected) {
+        assertThat(parse(text)).contains(Money.of(expected, "GBP"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "15%", "Save 15%", "£5 off", "Save £20", "Was £99.99", "2 for £30", "3 x £10", "£10 per month", "£4.99/month",
+            "£10 - £20",            // a range isn't a price
+            "£49 99",               // small pence beside the pounds
+            "£1\u202F299.99", "£1'299.00", "1\u202F299.99 GBP",
+            "49.99 3 reviews",      // two numbers and nothing to say which
+    })
+    void refusesAmountsThatAreNotTheWholePrice(String text) {
+        assertThat(parse(text)).isEmpty();
+    }
+
+    @Test
+    void anotherCurrencyIsRefusedAndExplained() {
+        for (String text : java.util.List.of("$84.99", "US$84.99", "€84.99", "84.99 EUR")) {
+            assertThat(parse(text)).as(text).isEmpty();
+        }
+        assertThat(parser.otherCurrency("<b>€84.99</b>", "b", GBP)).contains("EUR");
+        assertThat(parser.otherCurrency("<b>£84.99</b>", "b", GBP)).isEmpty();
+        assertThat(parser.parse("<b>$84.99</b>", "b", Currency.getInstance("AUD"))).contains(Money.of("84.99", "AUD"));
+
+        String data = "<script type='application/ld+json'>{\"@type\":\"Product\",\"offers\":{\"priceCurrency\":\"USD\",\"price\":\"84.99\"}}</script>";
+        assertThat(parser.parse(data, "json-ld:[@type=Product]/offers/price", GBP)).isEmpty();
+        assertThat(parser.otherCurrency(data, "json-ld:[@type=Product]/offers/price", GBP)).contains("USD");
+        String microdata = "<p itemscope><meta itemprop=priceCurrency content=USD><b itemprop=price content=84.99></b></p>";
+        assertThat(parser.parse(microdata, "[itemprop=price]", GBP)).isEmpty();
     }
 
     @Test

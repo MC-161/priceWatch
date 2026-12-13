@@ -1,0 +1,16 @@
+{
+  "name": "price-watch-extension-tests",
+  "private": true,
+  "description": "Tests for ../extension. Kept outside it, so the folder people load holds only the extension.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.7"
+  },
+  "scripts": {
+    "test": "node --test api.test.js background.test.js reader.test.js",
+    "test:e2e": "node --test e2e.test.js"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
+  }
+}
