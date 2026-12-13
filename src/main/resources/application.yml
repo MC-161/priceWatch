@@ -21,6 +21,9 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  # Only this machine can reach the UI and API. There's no login, and the API makes the server
+  # fetch URLs it's given, so exposing it more widely needs authentication first.
+  address: ${SERVER_ADDRESS:127.0.0.1}
 
 pricewatch:
   # Set from INSTANCE_ID, or a UUID generated once at startup by InstanceIdEnvironmentPostProcessor.
@@ -75,6 +78,14 @@ pricewatch:
       base-url: ${NTFY_BASE_URL:https://ntfy.sh}
       # Empty: alerts are logged instead of sent. Anyone who knows a topic name can read it, so use a random one.
       topic: ${NTFY_TOPIC:}
+  web:
+    # Host names this server answers to besides localhost, 127.0.0.1 and [::1].
+    allowed-hosts: []
+  desktop:
+    # Set by the desktop app at launch. Empty: no token needed (plain local web mode).
+    token: ${PRICEWATCH_DESKTOP_TOKEN:}
+    data-dir: ${PRICEWATCH_DATA_DIR:}
+    ready-proof: ${PRICEWATCH_READY_PROOF:}
 
 management:
   endpoints:

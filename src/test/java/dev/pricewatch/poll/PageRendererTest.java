@@ -72,7 +72,7 @@ class PageRendererTest {
         var props = TestProps.strict();
         var strict = new dev.pricewatch.PriceWatchProperties(props.instanceId(), props.http(),
                 new dev.pricewatch.PriceWatchProperties.Render(true, "", Duration.ofSeconds(5), 1),
-                props.scheduler(), props.source(), props.alert());
+                props.scheduler(), props.source(), props.alert(), props.web(), props.desktop());
         PageRenderer renderer = new PageRenderer(strict, new UrlGuard(strict));
         assumeTrue(renderer.available(), "no Chrome-family browser on this machine");
 

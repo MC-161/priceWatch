@@ -23,7 +23,7 @@ public final class TestProps {
     public static PriceWatchProperties rendering(String browser, Duration timeout) {
         PriceWatchProperties p = defaults();
         return new PriceWatchProperties(p.instanceId(), p.http(), new PriceWatchProperties.Render(true, browser, timeout, 2),
-                p.scheduler(), p.source(), p.alert());
+                p.scheduler(), p.source(), p.alert(), p.web(), p.desktop());
     }
 
     private static PriceWatchProperties build(Duration deadline, Duration lease, boolean allowPrivate) {
@@ -35,7 +35,9 @@ public final class TestProps {
                 new PriceWatchProperties.Source(2, 5, Duration.ofSeconds(30), Duration.ofHours(1),
                         Duration.ofMinutes(10), Duration.ofHours(24)),
                 new PriceWatchProperties.Alert(new BigDecimal("0.05"), Duration.ofSeconds(5), 20, 10,
-                        Duration.ofMinutes(1), new PriceWatchProperties.Ntfy("https://ntfy.sh", "")));
+                        Duration.ofMinutes(1), new PriceWatchProperties.Ntfy("https://ntfy.sh", "")),
+                new PriceWatchProperties.Web(java.util.List.of()),
+                new PriceWatchProperties.Desktop("", "", ""));
     }
 
     public static PriceWatchProperties defaults() {
