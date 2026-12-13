@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The splash page only. The watchlist itself, served by the backend on 127.0.0.1, gets no access to Tauri at all.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

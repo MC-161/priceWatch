@@ -1,0 +1,14 @@
+{
+  "name": "price-watch-desktop",
+  "private": true,
+  "version": "0.2.0",
+  "description": "Price Watch as a desktop app: a Tauri shell around the Spring Boot backend.",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "./scripts/build-backend.sh && tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}
