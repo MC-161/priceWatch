@@ -229,7 +229,7 @@ class ApiIT {
 
     @Test
     void everyPageHasItsOwnAddress() {
-        for (String path : new String[] {"/", "/add", "/watch/1"}) {
+        for (String path : new String[] {"/", "/add", "/watch/1", "/status"}) {
             ResponseEntity<String> page = rest.getForEntity(path, String.class);
             assertThat(page.getStatusCode()).as(path).isEqualTo(HttpStatus.OK);
             assertThat(page.getBody()).as(path).contains("<!doctype html>");
