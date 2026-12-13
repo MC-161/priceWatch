@@ -20,6 +20,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 /**
@@ -117,7 +118,7 @@ public class Scheduler {
 
     private void run(ClaimedJob job, Target target) {
         try {
-            PollOutcome outcome = pollService.fetchAndParse(target);
+            PollOutcome outcome = fetchAndParse(target);
             if (target.imageUrl() == null && outcome.rawResponse() != null) {
                 // Targets added through the API, or before pictures existed, get one from their first good page.
                 String image = pictureIn(outcome, target);
@@ -125,17 +126,31 @@ public class Scheduler {
                     targets.setImageIfMissing(target.id(), image);
                 }
             }
-            boolean kept = claimer.complete(job, target, outcome);
+            boolean kept = complete(job, outcome);
             log.info("polled target={} outcome={}{}", target.id(), outcome.getClass().getSimpleName(),
                     kept ? "" : " (discarded: lease lost)");
         } catch (RuntimeException e) {
-            // Fetch and parse failures are outcomes, not exceptions, so this is something else, such
-            // as the database being down during complete(). Nothing is saved; the lease expires and
+            // Anything that goes wrong with the page is an outcome by now, so this is something else,
+            // such as the database being down. Nothing is saved; the lease expires and
             // the job is claimed again, by this instance or another.
             log.error("poll failed unexpectedly for target={}", target.id(), e);
         } finally {
             hosts.release(target.host());
             freeWorkers.release();
+        }
+    }
+
+    /**
+     * Every check leaves a record. A page that trips a bug in reading it would otherwise save nothing:
+     * the lease would expire, the check would run and fail again every two minutes, and the product
+     * would look healthy all the while.
+     */
+    private PollOutcome fetchAndParse(Target target) {
+        try {
+            return pollService.fetchAndParse(target);
+        } catch (RuntimeException | StackOverflowError e) {
+            log.error("target={} has a page Price Watch can't handle", target.id(), e);
+            return PollOutcome.FetchFailure.refused("Price Watch couldn't handle this page (" + e.getClass().getSimpleName() + ")");
         }
     }
 
@@ -146,6 +161,17 @@ public class Scheduler {
         } catch (RuntimeException | StackOverflowError e) {
             log.warn("couldn't look for a picture for target={}", target.id(), e);
             return null;
+        }
+    }
+
+    private boolean complete(ClaimedJob job, PollOutcome outcome) {
+        try {
+            return claimer.complete(job, outcome);
+        } catch (DataIntegrityViolationException e) {
+            // The database is up but won't take this result, and it wouldn't next time either.
+            // complete() rolled back, so the claim is still ours to finish with a plain failure.
+            log.error("target={}: the result couldn't be saved", job.targetId(), e);
+            return claimer.complete(job, PollOutcome.FetchFailure.refused("Price Watch couldn't save this page"));
         }
     }
 
@@ -162,7 +188,9 @@ public class Scheduler {
     @PreDestroy
     void shutdown() throws InterruptedException {
         pool.shutdown();
-        if (!pool.awaitTermination(30, TimeUnit.SECONDS)) {
+        // 10 seconds, then interrupt: a check cut short saves nothing, and its job is claimed again
+        // once its lease runs out. Waiting longer would make quitting the desktop app slow.
+        if (!pool.awaitTermination(10, TimeUnit.SECONDS)) {
             pool.shutdownNow();
         }
     }

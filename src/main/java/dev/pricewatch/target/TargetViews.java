@@ -1,5 +1,6 @@
 package dev.pricewatch.target;
 
+import dev.pricewatch.price.BigChange;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -96,6 +97,10 @@ public class TargetViews {
             attention.add("Time to look up the price again");
         }
         List<BigDecimal> recent = prices(rs);
+        if (!manual && "OK".equals(lastStatus) && recent.size() > 1
+                && BigChange.between(recent.get(recent.size() - 2), recent.getLast())) {
+            attention.add("The price changed a lot, so it's being checked again before any alert");
+        }
         if (lastStatus != null && !lastStatus.equals("OK")) {
             attention.add(switch (lastStatus) {
                 case "PARSE_ERROR" -> "Last poll found no price: the page may have changed";

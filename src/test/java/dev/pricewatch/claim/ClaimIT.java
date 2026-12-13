@@ -114,7 +114,7 @@ class ClaimIT {
         Target t = dueTarget();
         ClaimedJob job = claimer.claim(10).getFirst();
 
-        assertThat(claimer.complete(job, t, someOutcome())).isTrue();
+        assertThat(claimer.complete(job, someOutcome())).isTrue();
 
         assertThat(pollCount(t)).isEqualTo(1);
         assertThat(claimer.claim(10)).as("due again straight after completing").isEmpty();
@@ -127,10 +127,10 @@ class ClaimIT {
         expireLease(t);
         ClaimedJob current = claimer.claim(10).getFirst(); // B takes over
 
-        assertThat(claimer.complete(zombie, t, someOutcome())).as("A wakes up and tries to save").isFalse();
+        assertThat(claimer.complete(zombie, someOutcome())).as("A wakes up and tries to save").isFalse();
         assertThat(pollCount(t)).isZero();
 
-        assertThat(claimer.complete(current, t, someOutcome())).isTrue();
+        assertThat(claimer.complete(current, someOutcome())).isTrue();
         assertThat(pollCount(t)).isEqualTo(1);
     }
 

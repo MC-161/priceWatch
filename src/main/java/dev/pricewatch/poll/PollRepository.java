@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -26,7 +27,7 @@ public class PollRepository {
                         RETURNING %s
                         """.formatted(COLUMNS))
                 .param("targetId", targetId)
-                .param("raw", outcome.rawResponse());
+                .param("raw", storable(outcome.rawResponse()));
         stmt = switch (outcome) {
             case PollOutcome.Success s -> stmt.param("status", "OK")
                     .param("price", s.price().amount())
@@ -35,13 +36,30 @@ public class PollRepository {
             case PollOutcome.ParseFailure f -> stmt.param("status", "PARSE_ERROR")
                     .param("price", null)
                     .param("httpStatus", f.httpStatus())
-                    .param("error", f.reason());
+                    .param("error", storable(f.reason()));
             case PollOutcome.FetchFailure f -> stmt.param("status", "FETCH_ERROR")
                     .param("price", null)
                     .param("httpStatus", f.httpStatus())
-                    .param("error", f.reason());
+                    .param("error", storable(f.reason()));
         };
         return stmt.query(PollRepository::map).single();
+    }
+
+    /** Postgres text can't hold a NUL character, and one in a page used to lose the whole check. */
+    private static String storable(String text) {
+        return text == null ? null : text.replace('\0', '\uFFFD');
+    }
+
+    /** How many of this target's latest checks in a row couldn't load the page, counting at most {@code limit}. */
+    public int fetchFailuresInARow(long targetId, int limit) {
+        return (int) jdbc.sql("SELECT status FROM poll WHERE target_id = :id ORDER BY polled_at DESC, id DESC LIMIT :limit")
+                .param("id", targetId).param("limit", limit).query(String.class).list().stream()
+                .takeWhile("FETCH_ERROR"::equals).count();
+    }
+
+    public Optional<BigDecimal> lastPrice(long targetId) {
+        return jdbc.sql("SELECT price FROM poll WHERE target_id = :id AND status = 'OK' ORDER BY polled_at DESC, id DESC LIMIT 1")
+                .param("id", targetId).query(BigDecimal.class).optional();
     }
 
     /** A price the person entered. Nothing was fetched, so there's no HTTP status and no body. */
