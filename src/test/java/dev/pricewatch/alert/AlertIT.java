@@ -252,6 +252,8 @@ class AlertIT {
         assertThat(phone.attempts).hasSize(1);
         assertThat(phone.received.getFirst().price()).isEqualTo("79 GBP");
         assertThat(sentAt(t)).isNotNull();
+        assertThat(jdbc.sql("SELECT sent_to FROM outbox WHERE target_id = :id").param("id", t.id()).query(String.class).single())
+                .isEqualTo("phone");
     }
 
     @Test

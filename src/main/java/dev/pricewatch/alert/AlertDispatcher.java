@@ -47,8 +47,8 @@ public class AlertDispatcher {
                 failed(a, e);
                 continue;
             }
-            jdbc.sql("UPDATE outbox SET sent_at = now(), last_error = NULL WHERE id = :id AND sent_at IS NULL")
-                    .param("id", a.id()).update();
+            jdbc.sql("UPDATE outbox SET sent_at = now(), sent_to = :place, last_error = NULL WHERE id = :id AND sent_at IS NULL")
+                    .param("place", notifier.place()).param("id", a.id()).update();
             sent++;
         }
         return sent;

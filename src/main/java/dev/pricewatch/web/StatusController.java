@@ -1,6 +1,7 @@
 package dev.pricewatch.web;
 
 import dev.pricewatch.PriceWatchProperties;
+import dev.pricewatch.alert.Notifier;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -23,8 +24,10 @@ class StatusController {
 
     /**
      * @param paused checks are paused for every instance (see Pause)
+     * @param alertsGoTo "phone", "computer", both, or "log" when nobody would be told
      */
-    record Status(String thisInstance, boolean paused, Jobs jobs, List<Holder> claimsByInstance, List<Site> sites, Outbox outbox) {
+    record Status(String thisInstance, boolean paused, Jobs jobs, List<Holder> claimsByInstance, List<Site> sites, Outbox outbox,
+                  String alertsGoTo) {
     }
 
     record Jobs(long total, long dueNow, long claimed) {
@@ -43,8 +46,10 @@ class StatusController {
     private final JdbcClient jdbc;
     private final String instanceId;
     private final Pause pause;
+    private final Notifier notifier;
 
-    StatusController(JdbcClient jdbc, PriceWatchProperties props, Pause pause) {
+    StatusController(JdbcClient jdbc, PriceWatchProperties props, Pause pause, Notifier notifier) {
+        this.notifier = notifier;
         this.jdbc = jdbc;
         this.instanceId = props.instanceId();
         this.pause = pause;
@@ -88,10 +93,10 @@ class StatusController {
         Outbox outbox = jdbc.sql("""
                         SELECT count(*) FILTER (WHERE sent_at IS NULL AND failed_at IS NULL) AS pending,
                                count(*) FILTER (WHERE failed_at IS NOT NULL) AS failed,
-                               count(*) FILTER (WHERE sent_at > now() - interval '1 day') AS sent
+                               count(*) FILTER (WHERE sent_at > now() - interval '1 day' AND sent_to IS DISTINCT FROM 'log') AS sent
                         FROM outbox""")
                 .query((rs, n) -> new Outbox(rs.getLong("pending"), rs.getLong("failed"), rs.getLong("sent"))).single();
-        return new Status(instanceId, pause.isPaused(), jobs, holders, sites, outbox);
+        return new Status(instanceId, pause.isPaused(), jobs, holders, sites, outbox, notifier.place());
     }
 
     private static Instant instant(Timestamp t) {

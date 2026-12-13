@@ -8,4 +8,9 @@ public interface Notifier {
      * that times out may still have arrived, so the caller retries, and the receiver deduplicates.
      */
     void send(Alert alert);
+
+    /** Where it goes, so the app can say "Sent" only when someone could have seen it. */
+    default String place() {
+        return "phone";
+    }
 }
