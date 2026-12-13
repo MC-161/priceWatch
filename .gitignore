@@ -12,3 +12,6 @@ desktop/src-tauri/target/
 desktop/src-tauri/gen/
 desktop/src-tauri/resources/backend/*
 !desktop/src-tauri/resources/backend/.gitkeep
+
+# Extension tests
+extension-tests/node_modules/
