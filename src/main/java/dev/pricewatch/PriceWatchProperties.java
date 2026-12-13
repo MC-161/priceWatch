@@ -20,6 +20,7 @@ import org.springframework.validation.annotation.Validated;
 public record PriceWatchProperties(
         @NotBlank String instanceId,
         @Valid @NotNull Http http,
+        @Valid @NotNull Render render,
         @Valid @NotNull Scheduler scheduler,
         @Valid @NotNull Source source,
         @Valid @NotNull Alert alert) {
@@ -32,6 +33,18 @@ public record PriceWatchProperties(
      */
     public record Http(@NotBlank String userAgent, @NotNull Duration connectTimeout, @NotNull Duration readTimeout,
                        @NotNull Duration deadline, @NotNull DataSize maxBody, boolean allowPrivateAddresses) {
+    }
+
+    /**
+     * Showing a page in a real browser, for shops that draw the price with JavaScript and don't put
+     * it in the page's product data either. Uses the computer's own Chrome, Edge, Chromium or Brave.
+     *
+     * @param enabled off: pages are only ever read as the server sends them
+     * @param browser path to the browser to use; empty: look in the usual places
+     * @param timeout the whole render, start to page dump. Waiting for a free slot gets the same again.
+     * @param maxConcurrent renders at once on this instance; each is a browser process
+     */
+    public record Render(boolean enabled, String browser, @NotNull Duration timeout, @Min(1) int maxConcurrent) {
     }
 
     /**

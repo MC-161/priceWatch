@@ -37,6 +37,14 @@ pricewatch:
     max-body: 2MB
     # The SSRF guard refuses private and internal addresses. Tests turn this on for their local stub sites.
     allow-private-addresses: false
+  render:
+    # Pages whose price is drawn by JavaScript are shown in the computer's own Chrome or Edge, in
+    # the background, and read from there. Only when reading the page as sent finds no price.
+    enabled: ${PRICEWATCH_RENDER:true}
+    # Empty: look for Chrome, Edge, Chromium or Brave in the usual places.
+    browser: ${PRICEWATCH_BROWSER:}
+    timeout: 20s
+    max-concurrent: 2
   scheduler:
     enabled: true
     # How often to check the job table. Not the poll interval: that's per target, in the table.
@@ -44,8 +52,9 @@ pricewatch:
     tick: PT1S
     batch-size: 10
     workers: 8
-    # Must outlast the worst-case poll: robots.txt plus the page, each up to http.deadline, plus 10s
-    # (70s here). The Scheduler refuses to start otherwise.
+    # Must outlast the worst-case poll: robots.txt plus the page, each up to http.deadline, then a
+    # render (waiting for a slot plus running, each up to render.timeout), plus 10s: 110s here.
+    # The Scheduler refuses to start otherwise.
     lease: 2m
   source:
     max-concurrent-per-host: 2

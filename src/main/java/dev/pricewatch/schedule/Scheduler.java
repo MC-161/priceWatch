@@ -65,10 +65,14 @@ public class Scheduler {
      * A poll that outlives its lease is fenced out, retried by another instance, fenced out again:
      * a livelock that looks like "lost lease" warnings and no saved polls. So refuse to start if
      * the worst-case poll could reach the lease. Worst case: robots.txt and then the page, each cut
-     * off at the deadline (connect included), plus a margin for the database.
+     * off at the deadline (connect included), then a render (waiting for a slot, then running),
+     * plus a margin for the database.
      */
     static void requireLeaseOutlastsPoll(PriceWatchProperties props) {
         Duration worst = props.http().deadline().multipliedBy(2).plusSeconds(10);
+        if (props.render().enabled()) {
+            worst = worst.plus(props.render().timeout().multipliedBy(2));
+        }
         if (props.scheduler().lease().compareTo(worst) < 0) {
             throw new IllegalStateException("pricewatch.scheduler.lease " + props.scheduler().lease()
                     + " is shorter than the worst-case poll " + worst + "; results would be fenced out");

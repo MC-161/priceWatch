@@ -41,7 +41,8 @@ class ManualPollIT {
             .respond("/blocked", 429, "slow down")
             .respond("/no-comma", 200, "<span class='price'>£1299.99</span>")
             .respond("/free", 200, "<span class='price'>£0.00</span>")
-            .respond("/too-precise", 200, "<span class='price'>1.23456</span>");
+            .respond("/too-precise", 200, "<span class='price'>1.23456</span>")
+            .respond("/scripted", 200, PageRendererTest.SCRIPTED);
 
     @Autowired
     TestRestTemplate rest;
@@ -51,6 +52,9 @@ class ManualPollIT {
 
     @Autowired
     JdbcClient jdbc;
+
+    @Autowired
+    PageRenderer renderer;
 
     @AfterAll
     static void stop() {
@@ -63,6 +67,18 @@ class ManualPollIT {
         jdbc.sql("UPDATE job SET next_due_at = now() + interval '1 day'").update();
         jdbc.sql("UPDATE source SET breaker = 'CLOSED', consecutive_failures = 0, open_until = NULL, next_allowed_at = now()")
                 .update();
+    }
+
+    @Test
+    void aPriceDrawnByJavaScriptIsPolledFromTheRenderedPage() {
+        org.junit.jupiter.api.Assumptions.assumeTrue(renderer.available(), "no Chrome-family browser on this machine");
+        long id = createTarget(site.url("/scripted"), ".price");
+
+        rest.postForEntity("/targets/{id}/poll", null, Void.class, id);
+
+        PollRecord polled = pollAndRead(id);
+        assertThat(polled.status()).isEqualTo("OK");
+        assertThat(polled.price()).isEqualByComparingTo("42.50");
     }
 
     @Test
