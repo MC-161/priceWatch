@@ -1,0 +1,13 @@
+# Running inside the desktop app. The app sets SERVER_PORT, PRICEWATCH_DESKTOP_TOKEN and
+# PRICEWATCH_DATA_DIR when it starts the backend. The database is embedded (EmbeddedDatabaseConfig),
+# so spring.datasource.* from application.yml isn't used.
+spring:
+  main:
+    banner-mode: off
+  lifecycle:
+    # On quit, let checks in flight finish before the database stops.
+    timeout-per-shutdown-phase: 10s
+server:
+  shutdown: graceful
+pricewatch:
+  instance-id: ${INSTANCE_ID:desktop}
