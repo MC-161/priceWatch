@@ -16,7 +16,8 @@
 Price Watch checks the products you want and sends **one** alert when the price drops to your number. It runs on your own computer, as a Mac app or a local web app.
 
 <p align="center">
-  <img src="docs/assets/notification.svg" alt="The price crosses £79.99 once, wobbles around it, and the phone shows one notification" width="100%">
+  <img src="docs/assets/demo.gif" alt="Demo: paste a product link, pick the price, set your number, and three weeks later the price drops and one alert is sent" width="100%">
+  <br><sub>The real app, shown with an example shop and prices.</sub>
 </p>
 
 ## Features
@@ -27,6 +28,10 @@ Price Watch checks the products you want and sends **one** alert when the price 
 - **No false alarms.** A page it can't read is an error, never £0, and a suspicious price is checked again first.
 - **Your schedule.** Set how often to check each product, or pause everything.
 - **No account.** Your watchlist and price history are stored on your computer.
+
+<p align="center">
+  <img src="docs/assets/notification.svg" alt="The price crosses £79.99 once, wobbles around it, and the phone shows one notification" width="100%">
+</p>
 
 <p align="center">
   <img src="docs/assets/price-history.svg" alt="30 days of prices with one alert, and two failed checks shown as gaps" width="100%">
