@@ -47,9 +47,13 @@ public class PollService {
         if (!page.ok()) {
             return PollOutcome.FetchFailure.http(page.status(), page.body(), page.retryAfter());
         }
-        return parser.parse(page.body(), target.selector(), target.threshold().currency())
-                .<PollOutcome>map(price -> new PollOutcome.Success(price, page.status(), page.body()))
-                .orElseGet(() -> new PollOutcome.ParseFailure(
-                        "no price at selector " + target.selector(), page.status(), page.body()));
+        var price = parser.parse(page.body(), target.selector(), target.threshold().currency());
+        if (price.isPresent()) {
+            return new PollOutcome.Success(price.get(), page.status(), page.body());
+        }
+        String notFound = parser.otherCurrency(page.body(), target.selector(), target.threshold().currency())
+                .map(c -> "the page shows its price in " + c + ", not " + target.threshold().currency())
+                .orElse("no price at selector " + target.selector());
+        return new PollOutcome.ParseFailure(notFound, page.status(), page.body());
     }
 }

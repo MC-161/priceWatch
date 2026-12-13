@@ -46,6 +46,7 @@ class TargetControllerTest {
             "GBP, 1234567890123456.00,  .price", // more whole digits than the schema holds
             "GBP, 0,                    .price",
             "GBP, 49.99,                [[",     // not a valid CSS selector
+            "GBP, 49.99,                json-ld:a//b", // not a valid product-data path
     })
     void rejectsBadTargets(String currency, String threshold, String selector) throws Exception {
         create(currency, threshold, selector).andExpect(status().isBadRequest());
@@ -58,6 +59,7 @@ class TargetControllerTest {
                         Money.of("49.99", "GBP"), 900, Instant.EPOCH));
 
         create("GBP", "49.99", ".price").andExpect(status().isCreated());
+        create("GBP", "49.99", "json-ld:[@type=Product]/offers/price").andExpect(status().isCreated());
     }
 
     private ResultActions create(String currency, String threshold, String selector) throws Exception {

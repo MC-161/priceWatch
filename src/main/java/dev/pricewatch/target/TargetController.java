@@ -3,6 +3,7 @@ package dev.pricewatch.target;
 import dev.pricewatch.poll.PollRecord;
 import dev.pricewatch.poll.PollRepository;
 import dev.pricewatch.price.Money;
+import dev.pricewatch.price.PriceParser;
 import dev.pricewatch.schedule.JobRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
@@ -15,8 +16,6 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.util.Currency;
 import java.util.List;
-import org.jsoup.select.QueryParser;
-import org.jsoup.select.Selector;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -93,19 +92,19 @@ public class TargetController {
         return polls.history(id, Math.min(limit, 1000));
     }
 
-    private static void requireValidSelector(String selector) {
-        try {
-            QueryParser.parse(selector);
-        } catch (Selector.SelectorParseException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid CSS selector: " + selector);
-        }
-    }
-
     private static void requireHost(String url) {
         try {
             Target.hostOf(url);
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid URL: " + url);
+        }
+    }
+
+    private static void requireValidSelector(String selector) {
+        try {
+            PriceParser.validate(selector);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "That isn't a valid selector: " + selector);
         }
     }
 
