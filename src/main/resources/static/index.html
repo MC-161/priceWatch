@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Watchlist – Price Watch</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="app">
+    <header class="top">
+      <div class="top-inner">
+        <a class="brand" href="/" aria-label="Price Watch, home"><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/></svg></span><span class="brand-name">price<span>watch</span></span></a>
+        <nav class="nav" aria-label="Main"><a href="/" aria-current="page">Watchlist</a><a href="/add">Add</a><a href="/status">Status</a></nav>
+      </div>
+    </header>
+    <main id="main" tabindex="-1">
+      <div class="page-head">
+        <div class="title">
+          <h1>Your watchlist</h1>
+          <p class="lede" id="summary">Each product is checked on its own schedule. You get one alert when a price reaches your number.</p>
+        </div>
+        <a class="btn btn-round btn-accent" href="/add" aria-label="Add a product"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" width="20" height="20"><path d="M12 5v14M5 12h14"/></svg></a>
+      </div>
+      <div id="overview" class="overview" aria-live="polite">
+        <span class="skeleton sk" style="height:260px;margin:0"></span>
+        <span class="skeleton sk" style="height:260px;margin:0"></span>
+      </div>
+      <section aria-labelledby="products-title">
+        <div class="list-tools">
+          <h2 id="products-title">Products</h2>
+          <div class="chips" role="group" aria-label="Show">
+            <button type="button" class="chip" data-filter="all" aria-pressed="true">All <span class="num" data-count="all"></span></button>
+            <button type="button" class="chip" data-filter="reached" aria-pressed="false">At your price <span class="num" data-count="reached"></span></button>
+            <button type="button" class="chip" data-filter="attention" aria-pressed="false">Needs a look <span class="num" data-count="attention"></span></button>
+          </div>
+          <label class="visually-hidden" for="sort">Sort by</label>
+          <select id="sort" class="pill-select">
+            <option value="closest">Closest to your price</option>
+            <option value="attention">Needs a look first</option>
+            <option value="name">Name</option>
+            <option value="checked">Last checked</option>
+          </select>
+        </div>
+        <div id="content" aria-busy="true">
+          <div class="cards"><span class="visually-hidden">Loading your watchlist…</span><div class="card sk-card" aria-hidden="true"><span class="sk sk-media"></span><span class="sk sk-line" style="width:80%"></span><span class="sk sk-line" style="width:45%"></span><span class="sk sk-price"></span><span class="sk sk-meter"></span></div><div class="card sk-card" aria-hidden="true"><span class="sk sk-media"></span><span class="sk sk-line" style="width:80%"></span><span class="sk sk-line" style="width:45%"></span><span class="sk sk-price"></span><span class="sk sk-meter"></span></div><div class="card sk-card" aria-hidden="true"><span class="sk sk-media"></span><span class="sk sk-line" style="width:80%"></span><span class="sk sk-line" style="width:45%"></span><span class="sk sk-price"></span><span class="sk sk-meter"></span></div><div class="card sk-card" aria-hidden="true"><span class="sk sk-media"></span><span class="sk sk-line" style="width:80%"></span><span class="sk sk-line" style="width:45%"></span><span class="sk sk-price"></span><span class="sk sk-meter"></span></div></div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="/js/watchlist.js"></script>
+  <script type="module" src="/js/palette.js"></script>
+  <script type="module" src="/js/banner.js"></script>
+</body>
+</html>
