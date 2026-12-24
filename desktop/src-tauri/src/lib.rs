@@ -31,6 +31,18 @@ pub fn show_window(app: &AppHandle) {
     }
 }
 
+/// Delete the pages, styles and scripts the window saved last time, before it opens. Versions up to
+/// 0.3.0 let it reuse them without asking, so an update could show new pages with old styles. They
+/// come from this computer, so fetching them again costs nothing. Settings are kept elsewhere.
+fn forget_saved_pages(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    if let Ok(cache) = app.path().app_cache_dir() {
+        let _ = std::fs::remove_dir_all(cache.join("WebKit").join("NetworkCache"));
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+}
+
 /// Start the backend off the main thread, keep the splash page informed, then show the watchlist.
 fn boot(app: AppHandle) {
     if BOOTING.swap(true, Ordering::SeqCst) {
@@ -107,6 +119,7 @@ pub fn run() {
         .manage(Backend::default())
         .invoke_handler(tauri::generate_handler![retry_start, open_log_folder])
         .setup(|app| {
+            forget_saved_pages(app.handle());
             let handle = app.handle().clone();
             let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Price Watch")
