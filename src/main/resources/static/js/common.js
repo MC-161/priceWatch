@@ -1,5 +1,7 @@
 // Shared by every page: talking to the API, formatting, icons, toasts.
 
+import './glass.js';
+
 // Inside the desktop app (it sets this flag before any page script runs). Links to shops open in
 // your browser: the app's window only ever shows Price Watch itself.
 export const DESKTOP = Boolean(window.__PRICEWATCH_DESKTOP__);

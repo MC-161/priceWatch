@@ -870,6 +870,13 @@ body::before {
 }
 :is(.counts > div, .table-panel, .setup-card)[data-lit]::before { background: radial-gradient(220px circle at var(--mx) var(--my), var(--glow), transparent 75%), var(--edge); }
 
+/* The lens. The filter frosts the middle itself, so the tint can be thinner. */
+.bends.bends.bends { -webkit-backdrop-filter: var(--lens) saturate(170%); backdrop-filter: var(--lens) saturate(170%); }
+/* The bar is clear at its rim and denser along the middle, where the words are: they stay readable
+   over the black price card in light mode and over white product photos in dark mode. */
+.top-inner.bends { background: linear-gradient(transparent, var(--glass-bar) 32% 68%, transparent), color-mix(in srgb, var(--glass-bar) 45%, transparent); }
+.top-inner .palette-trigger { color: color-mix(in srgb, var(--ink) 82%, transparent); }
+
 /* The rim catches the pointer's light, brightest at the nearest point. */
 :is(.top-inner, .btn, .chips.seg, .menu summary, .menu-list, .flag, .toast, .hero .dial, dialog)[data-lit]::after {
   background: radial-gradient(110px circle at var(--mx) var(--my), var(--shine), transparent 80%), var(--glass-sheen);
