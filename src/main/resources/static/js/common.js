@@ -1,6 +1,6 @@
 // Shared by every page: talking to the API, formatting, icons, toasts.
 
-import './glass.js';
+import { draggable } from './glass.js';
 
 // Inside the desktop app (it sets this flag before any page script runs). Links to shops open in
 // your browser: the app's window only ever shows Price Watch itself.
@@ -355,10 +355,16 @@ export function segmented(group) {
     slider.style.transition = '';
   }
   slider.style.opacity = '1';
+  // It stretches as it goes and settles round again, like a drop being pulled along.
+  if (from && from.x !== to.x && !reduceMotion.matches) {
+    slider.animate([{ scale: '1 1' }, { scale: '1.08 0.86', offset: 0.3 }, { scale: '0.98 1.04', offset: 0.7 }, { scale: '1 1' }],
+      { duration: 460, easing: 'ease-out' });
+  }
   place(to);
   lastSlide.set(key, to);
   if (!watchedGroups.has(group)) {
     watchedGroups.add(group);
+    draggable(group);
     new ResizeObserver(() => segmented(group)).observe(group);
   }
 }

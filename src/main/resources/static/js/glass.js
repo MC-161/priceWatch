@@ -1,7 +1,9 @@
-// Liquid Glass, the part CSS can't do alone: the lens. Real glass bends what's behind it near its edge.
-// An SVG filter can do that to a backdrop, but only Chromium applies one there, so other browsers
-// (and the Mac app, which uses Safari's engine) keep the blurred glass from app.css. Nothing
-// depends on the lens.
+// Liquid Glass, the parts CSS can't do alone.
+//
+// 1. The lens: real glass bends what's behind it near its edge. An SVG filter can do that to a
+//    backdrop, but only Chromium applies one there, so other browsers (and the Mac app, which uses
+//    Safari's engine) keep the blurred glass from app.css. Nothing depends on the lens.
+// 2. Dragging the highlight of a segmented control, as if it were a drop of glass.
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -155,4 +157,64 @@ if (canBend) {
   new MutationObserver(changes => {
     for (const c of changes) c.addedNodes.forEach(n => { if (n.nodeType === 1) watch(n); });
   }).observe(document.body, { childList: true, subtree: true });
+}
+
+// ---- the bar draws itself in once you scroll, leaving more of the page in view ----
+
+{
+  let small = false;
+  const onScroll = () => {
+    const now = small ? scrollY > 24 : scrollY > 96; // a gap between the two, so it can't flicker
+    if (now !== small) { small = now; document.documentElement.classList.toggle('scrolled', small); }
+  };
+  addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+}
+
+// ---- segmented controls: pick the highlight up and drag it ----
+
+/** Lets the highlight of a segmented control be dragged; letting go picks the option under it. */
+export function draggable(group) {
+  let start = null;
+  let dragged = false;
+  const slider = () => group.querySelector(':scope > .seg-slider');
+  const nearest = x => [...group.querySelectorAll('.chip')]
+    .reduce((a, b) => (Math.abs(b.offsetLeft + b.offsetWidth / 2 - x) < Math.abs(a.offsetLeft + a.offsetWidth / 2 - x) ? b : a));
+
+  group.addEventListener('pointerdown', e => {
+    dragged = false;
+    const on = e.target.closest('.chip[aria-pressed="true"]');
+    if (on && e.button === 0) start = { x: e.clientX, left: on.offsetLeft, width: on.offsetWidth, id: e.pointerId };
+  });
+  group.addEventListener('pointermove', e => {
+    if (!start || e.pointerId !== start.id) return;
+    const by = e.clientX - start.x;
+    if (!dragged && Math.abs(by) < 5) return;
+    if (!dragged) {
+      dragged = true;
+      group.setPointerCapture(e.pointerId);
+      group.classList.add('dragging');
+      if (canBend) cut(slider());
+    }
+    start.at = Math.max(3, Math.min(group.clientWidth - start.width - 3, start.left + by));
+    slider().style.transform = `translateX(${start.at}px)`;
+  });
+  const drop = e => {
+    if (!start || e.pointerId !== start.id) return;
+    const { at, width, left } = start;
+    start = null;
+    if (!dragged) return;
+    setTimeout(() => { dragged = false; }); // after this drag's own click, so the next one counts
+    plain(slider());
+    group.classList.remove('dragging');
+    const to = e.type === 'pointerup' ? nearest(at + width / 2) : null;
+    if (to && to.getAttribute('aria-pressed') !== 'true') to.click();
+    else slider().style.transform = `translateX(${left}px)`;
+  };
+  group.addEventListener('pointerup', drop);
+  group.addEventListener('pointercancel', drop);
+  // The browser's own click after a drag would pick whatever is under the pointer.
+  group.addEventListener('click', e => {
+    if (dragged && e.isTrusted) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
 }
