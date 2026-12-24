@@ -719,3 +719,111 @@ dialog { box-shadow: inset 0 0 0 1px var(--edge), 0 24px 64px rgba(0, 0, 0, 0.35
   .ways { grid-template-columns: minmax(0, 1fr); }
 }
 #watching:empty { display: none; }
+
+/* ---- Liquid Glass: the controls float above the content in a clear material that blurs and
+   brightens what's behind it, with a bright rim where light catches the edge. The content itself
+   (panels, cards, the chart) stays solid, so glass always means "this is a control". ---- */
+
+:root {
+  --glass: rgba(255, 255, 255, 0.34);
+  --glass-thick: rgba(249, 248, 246, 0.72);
+  --glass-bar: rgba(249, 248, 246, 0.66);
+  --glass-dark: rgba(21, 21, 21, 0.72);                 /* glass tinted dark, over photos and the hero */
+  --glass-blur: blur(14px) saturate(180%);
+  --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 0 rgba(255, 255, 255, 0.35);
+  --glass-sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.15) 32%, rgba(255, 255, 255, 0) 50%, rgba(255, 255, 255, 0.15) 70%, rgba(255, 255, 255, 0.6));
+  --glass-lift: 0 1px 2px rgba(20, 18, 14, 0.06), 0 8px 28px rgba(20, 18, 14, 0.12);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --glass: rgba(44, 44, 50, 0.42);
+    --glass-thick: rgba(30, 30, 35, 0.86);
+    --glass-bar: rgba(28, 28, 32, 0.7);
+    --glass-dark: rgba(10, 10, 12, 0.62);
+    --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+    --glass-sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.05) 32%, rgba(255, 255, 255, 0) 50%, rgba(255, 255, 255, 0.05) 70%, rgba(255, 255, 255, 0.25));
+    --glass-lift: 0 10px 32px rgba(0, 0, 0, 0.5);
+  }
+}
+
+/* The material, and its rim: a 1px ring lit from the top left and, more faintly, the bottom right. */
+.top-inner, .chips.seg, .menu summary, .flag, .menu-list, dialog, .toast, .tip, .hero .dial,
+.btn:not(.btn-dark, .btn-primary, .btn-quiet, .btn-icon, .btn-danger), .chips:not(.seg) .chip:not([aria-pressed="true"]),
+select.pill-select, .palette-trigger {
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+.top-inner, .chips.seg, .menu summary, .menu-list, .toast, .tip,
+.btn:not(.btn-dark, .btn-primary, .btn-accent, .btn-quiet, .btn-icon, .btn-danger), .chips:not(.seg) .chip:not([aria-pressed="true"]) {
+  background: var(--glass); box-shadow: var(--glass-rim), var(--glass-lift);
+}
+:is(.top-inner, .chips.seg, .menu summary, .flag, .menu-list, dialog, .toast, .tip, .hero .dial, .btn, .seg-slider, .nav a[aria-current="page"],
+    .chips:not(.seg) .chip)::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: var(--glass-sheen);
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.top-inner, .btn, .chip, .toast, .menu summary, .nav a { position: relative; }
+.btn-quiet::after, .btn-icon::after, .btn-danger::after { content: none !important; } /* the list above outranks a plain class */
+
+/* The top bar floats over the page as one capsule and stays there while you scroll. */
+.top { position: sticky; top: 0; z-index: 30; padding-top: 12px; }
+.top-inner { min-height: 52px; padding: 6px 6px 6px 8px; border-radius: 999px; }
+/* The bar passes over text, so its glass is thicker and blurs harder: what's behind reads as colour, never as words. */
+/* The page-change animation names the capsule, not its row: a named element can't see past itself, so naming
+   the row would leave the glass nothing to blur. */
+.top { view-transition-name: none; }
+.top-inner { view-transition-name: top; }
+.top-inner { background: var(--glass-bar); -webkit-backdrop-filter: blur(28px) saturate(190%); backdrop-filter: blur(28px) saturate(190%); }
+.top-inner .nav a { background: transparent; }
+.top-inner .nav a:hover { background: color-mix(in srgb, var(--panel) 60%, transparent); }
+.top-inner .nav a[aria-current="page"] { background: var(--ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 12px rgba(20, 18, 14, 0.18); }
+.palette-trigger { background: color-mix(in srgb, var(--panel) 45%, transparent); box-shadow: var(--glass-rim); }
+
+/* Tinted glass: the black and gradient buttons keep their colour, with the same lit rim. */
+.btn-dark, .btn-primary, .btn-accent { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(0, 0, 0, 0.12), 0 6px 18px color-mix(in srgb, var(--ink) 18%, transparent); }
+.btn-accent { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.1), 0 8px 24px color-mix(in srgb, var(--grad-b) 45%, transparent); }
+.btn:not(.btn-dark, .btn-primary, .btn-accent, .btn-quiet, .btn-icon, .btn-danger):hover,
+.chips:not(.seg) .chip:not([aria-pressed="true"]):hover { background: color-mix(in srgb, var(--panel) 75%, transparent); }
+.btn:active, .chip:active, .menu summary:active { transform: scale(0.95); transition-duration: 80ms; }
+
+/* Segmented controls: a glass track, the black thumb lit like a drop of glass. */
+.chips.seg { background: var(--glass); }
+.seg-slider { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 12px rgba(20, 18, 14, 0.2); }
+select.pill-select { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 12px rgba(20, 18, 14, 0.12); }
+
+/* Over product photos: small glass buttons and a dark glass label, so the photo shows through. */
+.menu summary { color: var(--ink); }
+.menu summary:hover, .menu[open] summary { background: color-mix(in srgb, var(--panel) 75%, transparent); }
+.flag { background: var(--glass-dark); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 4px 14px rgba(0, 0, 0, 0.15); }
+.flag::after { opacity: 0.5; }
+
+/* The hero's dial sits on a lens over the moving dots. */
+.hero .dial { border-radius: 50%; background: rgba(255, 255, 255, 0.04); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 24px rgba(0, 0, 0, 0.35); }
+.hero .dial::after { opacity: 0.45; }
+
+/* Menus, dialogs, the search palette, toasts and the chart's read-out: thicker glass. */
+.menu-list { background: var(--glass-thick); border-radius: 18px; }
+.menu-list :is(button, a):hover, .menu-list :is(button, a):focus-visible { background: color-mix(in srgb, var(--panel) 80%, transparent); }
+dialog { background: var(--glass-thick); -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%);
+  box-shadow: var(--glass-rim), 0 24px 64px rgba(0, 0, 0, 0.3); }
+dialog::backdrop { background: rgba(8, 7, 10, 0.3); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+dialog .field input, dialog .field select { background: color-mix(in srgb, var(--pill) 70%, transparent); }
+.palette-icon { background: color-mix(in srgb, var(--panel) 60%, transparent); }
+#palette-list [role=option][aria-selected=true] { background: color-mix(in srgb, var(--panel) 75%, transparent); box-shadow: var(--glass-rim); }
+.toast { background: var(--glass-dark); color: #f5f3f0; -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 12px 36px rgba(0, 0, 0, 0.25); }
+.toast::after { opacity: 0.4; }
+.tip { background: var(--glass-dark); color: #f5f3f0; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 8px 24px rgba(0, 0, 0, 0.25); }
+.tip::after { opacity: 0.4; }
+
+@media (max-width: 760px) {
+  .top { padding-top: 10px; }
+  .top-inner { padding: 4px; }
+}
+/* Where the material can't blur, it falls back to a solid surface rather than unreadable clear. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --glass: var(--pill); --glass-bar: var(--frame); --glass-thick: var(--frame); --glass-dark: rgba(21, 21, 21, 0.92); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --glass: var(--pill); --glass-bar: var(--frame); --glass-thick: var(--frame); --glass-dark: rgba(21, 21, 21, 0.92); }
+}
