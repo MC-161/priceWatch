@@ -827,3 +827,64 @@ dialog .field input, dialog .field select { background: color-mix(in srgb, var(-
 @media (prefers-reduced-transparency: reduce) {
   :root { --glass: var(--pill); --glass-bar: var(--frame); --glass-thick: var(--frame); --glass-dark: rgba(21, 21, 21, 0.92); }
 }
+
+/* ---- Liquid Glass, further: light to bend, a lens where the browser has one, and movement that
+   behaves like a liquid. js/glass.js cuts the lenses; everything here also works without it. ---- */
+
+:root {
+  --spring: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017 19.4%, 1.067 22.6%, 1.089 26.3%, 1.081 30.5%, 1.02 43.1%, 0.996 52.6%, 0.994 60%, 1);
+  --shine: rgba(255, 255, 255, 1);
+  --light-a: rgba(255, 255, 255, 0.75);                /* the light behind the page: plain daylight... */
+  --light-b: rgba(214, 206, 192, 0.32);
+  --clear: 74%;                                         /* how solid a panel is over it */
+}
+/* ...which takes the gradient's colours only while something is at your price. */
+:root.has-reached {
+  --light-a: color-mix(in srgb, var(--grad-a) 17%, transparent);
+  --light-b: color-mix(in srgb, var(--grad-b) 12%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --shine: rgba(255, 255, 255, 0.75); --light-a: rgba(120, 118, 130, 0.2); --light-b: rgba(80, 78, 92, 0.24); --clear: 70%; }
+  :root.has-reached {
+    --light-a: color-mix(in srgb, var(--grad-a) 14%, transparent);
+    --light-b: color-mix(in srgb, var(--grad-b) 20%, transparent);
+  }
+}
+/* It never moves by itself: a drifting backdrop would make every piece of glass redraw all day. */
+.app { background: none; }
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(60vmax 44vmax at 88% -6%, var(--light-a), transparent 70%),
+    radial-gradient(64vmax 52vmax at 4% 34%, var(--light-b), transparent 70%),
+    radial-gradient(56vmax 40vmax at 78% 104%, var(--light-b), transparent 70%);
+}
+/* Panels let a little of that light through. It's already soft, so they need no blur of their own. */
+.panel, .card, .chart-panel, .fact, .step, .counts > div, .table-panel, .setup-card, .empty {
+  background: color-mix(in srgb, var(--panel) var(--clear), transparent);
+}
+.counts > div, .table-panel, .setup-card { position: relative; }
+:is(.counts > div, .table-panel, .setup-card)::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; background: var(--edge);
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+:is(.counts > div, .table-panel, .setup-card)[data-lit]::before { background: radial-gradient(220px circle at var(--mx) var(--my), var(--glow), transparent 75%), var(--edge); }
+
+/* The rim catches the pointer's light, brightest at the nearest point. */
+:is(.top-inner, .btn, .chips.seg, .menu summary, .menu-list, .flag, .toast, .hero .dial, dialog)[data-lit]::after {
+  background: radial-gradient(110px circle at var(--mx) var(--my), var(--shine), transparent 80%), var(--glass-sheen);
+}
+/* Pressing lights the glass from inside, starting under the finger. */
+.btn:not(.btn-dark, .btn-primary, .btn-accent, .btn-quiet, .btn-icon, .btn-danger):active, .menu summary:active {
+  background-image: radial-gradient(90px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.55), transparent);
+}
+
+/* Shop photos are white even in dark mode, so the glass on them is denser there. */
+@media (prefers-color-scheme: dark) { .menu summary { background-color: rgba(34, 34, 39, 0.72); } }
+
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  :root, :root.has-reached { --light-a: transparent; --light-b: transparent; --clear: 100%;
+    --glass: var(--pill); --glass-bar: var(--frame); --glass-thick: var(--frame); --glass-dark: #151515; }
+  .top::before { display: none; }
+}
+@media (prefers-contrast: more) { :root { --edge: var(--ink-soft); --rule: var(--ink-soft); --glass-sheen: var(--ink-soft); } }

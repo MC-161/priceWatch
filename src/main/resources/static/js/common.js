@@ -382,9 +382,10 @@ export function dial(percent, reached) {
     <svg viewBox="0 0 100 100" aria-hidden="true">${ticks}</svg><span aria-hidden="true">${text}${percent === null ? '' : '<small>%</small>'}</span></div>`;
 }
 
-const EDGE_LIT = '.card, .panel, .chart-panel, .fact, .step, .candidate label';
+const EDGE_LIT = '.card, .panel, .chart-panel, .fact, .step, .counts > div, .table-panel, .setup-card, .candidate label, '
+  + '.top-inner, .btn, .chips.seg, .menu summary, .menu-list, .flag, .toast, .hero .dial, dialog[open]';
 
-// ---- panels light up along the edge nearest the pointer ----
+// ---- panels and glass light up along the edge nearest the pointer ----
 
 if (matchMedia('(hover: hover)').matches) {
   let frame = 0;

@@ -127,6 +127,7 @@ function render() {
   const visible = targets.filter(t => !pendingDeletes.has(t.id));
   overview.innerHTML = hero(visible) + totals(visible);
   tick(overview);
+  document.documentElement.classList.toggle('has-reached', visible.some(reached)); // the light behind the page warms up
   const count = pred => { const n = visible.filter(pred).length; return n ? String(n) : ''; };
   document.querySelector('[data-count="all"]').textContent = visible.length || '';
   document.querySelector('[data-count="reached"]').textContent = count(reached);

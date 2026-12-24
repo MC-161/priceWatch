@@ -91,6 +91,7 @@ function headline() {
 function render() {
   const t = target;
   const at = reached(t);
+  document.documentElement.classList.toggle('has-reached', at);
   const close = closeness(t);
   document.title = `${label(t)} – Price Watch`;
   const problems = polls.filter(p => p.status !== 'OK').reverse().slice(0, 8);
