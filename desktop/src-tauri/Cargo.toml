@@ -1,6 +1,6 @@
 [package]
 name = "price-watch"
-version = "0.2.0"
+version = "0.3.0"
 description = "Price Watch desktop app"
 edition = "2021"
 publish = false
