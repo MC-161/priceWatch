@@ -522,9 +522,9 @@ table.list { width: 100%; border-collapse: collapse; }
 .spark-threshold { stroke: var(--ink-faint); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
 .spark-dot { position: absolute; right: -3px; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--ink-soft); }
 .spark.down .spark-dot { background: var(--accent); }
-.spark-line.draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: spark-draw 900ms cubic-bezier(.22,1,.36,1) forwards; }
+.spark svg:has(.draw) { animation: spark-wipe 900ms cubic-bezier(.22,1,.36,1); } /* a wipe, not dashes: dashes are measured in screen pixels here and left the line unfinished */
+@keyframes spark-wipe { from { clip-path: inset(-4px 100% -4px -4px); } to { clip-path: inset(-4px); } }
 @keyframes spark-draw { to { stroke-dashoffset: 0; } }
-@media (prefers-reduced-motion: reduce) { .spark-line.draw { animation: none; stroke-dashoffset: 0; } }
 
 /* ---- segmented control: chips on one track, a highlight that slides ---- */
 .chips.seg { position: relative; display: inline-flex; flex-wrap: nowrap; gap: 0; padding: 3px; border-radius: 999px; background: var(--pill); isolation: isolate; }
