@@ -94,8 +94,7 @@ html.desktop .top, html.desktop .page-head .lede, html.desktop .chip, html.deskt
   display: flex; align-items: center; gap: 10px; white-space: nowrap;
   font-weight: 600; font-size: 18px; letter-spacing: -0.02em; text-decoration: none; color: var(--ink);
 }
-.brand-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--pill); }
-.brand-mark svg { width: 16px; height: 16px; }
+.brand-mark { display: block; width: 38px; height: 38px; }
 .brand span { font-weight: 400; }
 .nav { display: flex; gap: 8px; margin-left: auto; }
 .nav a {
@@ -113,7 +112,6 @@ main { padding: 24px 32px 48px; max-width: 1600px; margin: 0 auto; }
   main { padding: 24px 16px 48px; }
   .nav a { padding: 0 14px; }
   .brand { font-size: 15px; }
-  .brand-mark { width: 36px; height: 36px; }
 }
 @media (max-width: 440px) {
   .brand-name { display: none; }
@@ -888,6 +886,11 @@ body::before {
 
 /* Shop photos are white even in dark mode, so the glass on them is denser there. */
 @media (prefers-color-scheme: dark) { .menu summary { background-color: rgba(34, 34, 39, 0.72); } }
+
+/* The logo is a tag hung by its hole, so that's the point it swings from. */
+.brand-mark { transform-origin: 36% 11%; }
+.brand:hover .brand-mark { animation: swing 900ms ease-in-out; }
+@keyframes swing { 20% { rotate: 14deg; } 45% { rotate: -10deg; } 68% { rotate: 5deg; } 86% { rotate: -2deg; } }
 
 /* The bar pulls in once you scroll, and the page softens as it passes beneath. */
 .top-inner { width: 100%; margin: 0 auto; transition: width 520ms cubic-bezier(.22, 1, .36, 1); }
