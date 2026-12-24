@@ -15,8 +15,7 @@
       font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-user-select: none; user-select: none;
     }
     main { text-align: center; max-width: 420px; padding: 24px; }
-    .mark { width: 64px; height: 64px; border-radius: 50%; background: var(--panel); display: grid; place-items: center; margin: 0 auto 20px; }
-    .mark svg { width: 30px; height: 30px; }
+    .mark { display: block; width: 112px; height: 112px; margin: 0 auto 20px; }
     h1 { font-size: 22px; font-weight: 500; letter-spacing: -0.02em; margin: 0 0 6px; }
     p { color: var(--soft); margin: 0; }
     .bar { height: 4px; width: 160px; margin: 24px auto 0; border-radius: 2px; background: var(--panel); overflow: hidden; position: relative; }
@@ -36,7 +35,7 @@
 </head>
 <body>
   <main>
-    <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/></svg></div>
+    <img class="mark" src="logo.png" alt="" width="112" height="112">
     <div class="loading" role="status">
       <h1>Starting Price Watch</h1>
       <p id="detail">Opening your watchlist</p>
