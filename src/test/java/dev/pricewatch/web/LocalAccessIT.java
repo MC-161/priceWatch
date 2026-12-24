@@ -51,4 +51,17 @@ class LocalAccessIT {
         assertThat(RawHttp.send(port, "GET", "/targets", Map.of("Host", "127.0.0.1:" + port)).status()).isEqualTo(200);
         assertThat(RawHttp.send(port, "GET", "/targets", Map.of()).status()).as("curl sends neither header").isEqualTo(200);
     }
+
+    /** Otherwise the browser reuses the old styles for about a day after an update, with the new pages. */
+    @Test
+    void theBrowserAsksWhetherAPageOrStyleHasChangedBeforeReusingIt() throws Exception {
+        for (String path : new String[] {"/", "/add", "/watch/1", "/css/app.css", "/js/common.js"}) {
+            var first = RawHttp.send(port, "GET", path, Map.of());
+            assertThat(first.status()).as(path).isEqualTo(200);
+            assertThat(first.headers().get("cache-control")).as(path).isEqualTo("no-cache");
+        }
+        String changed = RawHttp.send(port, "GET", "/css/app.css", Map.of()).headers().get("last-modified");
+        assertThat(RawHttp.send(port, "GET", "/css/app.css", Map.of("If-Modified-Since", changed)).status())
+                .as("nothing is sent twice").isEqualTo(304);
+    }
 }

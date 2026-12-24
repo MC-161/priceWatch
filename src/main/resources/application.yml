@@ -12,6 +12,13 @@ spring:
       # A missing number reaches our own checks, which say what's wrong with it, instead of
       # failing as unreadable JSON.
       fail-on-null-for-primitives: false
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          # Browsers keep the pages, styles and scripts but ask if they've changed before using them.
+          # Without this they guess how long a file stays good, and mix old and new after an update.
+          no-cache: true
   task:
     scheduling:
       pool:
